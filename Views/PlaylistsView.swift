@@ -189,14 +189,14 @@ private struct BreathingPlusButton: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .fill(CozyTheme.warmAccent.opacity(0.13))
-                    .frame(width: 125, height: 125)
-                    .blur(radius: 18)
-                    .scaleEffect(isBreathing ? 1.2 : 0.88)
-                    .opacity(isBreathing ? 0.9 : 0.45)
+                    .fill(CozyTheme.warmAccent.opacity(0.22))
+                    .frame(width: 132, height: 132)
+                    .blur(radius: 20)
+                    .scaleEffect(isBreathing ? 1.28 : 0.82)
+                    .opacity(isBreathing ? 1.0 : 0.48)
 
                 Circle()
-                    .fill(CozyTheme.warmAccent.opacity(0.12))
+                    .fill(CozyTheme.warmAccent.opacity(0.18))
                     .frame(width: 91, height: 91)
 
                 Circle()
@@ -220,7 +220,7 @@ private struct BreathingPlusButton: View {
         .accessibilityLabel("Create your first playlist")
         .onAppear {
             withAnimation(
-                .easeInOut(duration: 2.2)
+                .easeInOut(duration: 1.7)
                     .repeatForever(autoreverses: true)
             ) {
                 isBreathing = true

@@ -1,0 +1,301 @@
+//  YoutubeService.swift
+//  Drowse
+//  Created by Melwin Gustafsson on 2026-12-06.
+
+import Foundation
+
+enum YouTubeServiceError: Error, LocalizedError {
+    case missingAPIKey
+    case invalidURL
+    case invalidResponse
+    case apiError(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .missingAPIKey:
+            return "Missing YOUTUBE_API_KEY in the app configuration."
+
+        case .invalidURL:
+            return "The YouTube request URL was invalid."
+
+        case .invalidResponse:
+            return "YouTube returned an unexpected response."
+
+        case .apiError(let message):
+            return message
+        }
+    }
+}
+
+final class YouTubeService {
+    private let baseURL =
+        "https://www.googleapis.com/youtube/v3"
+
+    private var apiKey: String {
+        Bundle.main.object(
+            forInfoDictionaryKey: "YOUTUBE_API_KEY"
+        ) as? String ?? ""
+    }
+
+    // MARK: - Search
+
+    func searchVideos(
+        query: String,
+        pageToken: String? = nil
+    ) async throws -> YouTubeSearchResponse {
+
+        var parameters = [
+            URLQueryItem(name: "part", value: "snippet"),
+            URLQueryItem(name: "type", value: "video"),
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "maxResults", value: "25"),
+            URLQueryItem(name: "videoEmbeddable", value: "true"),
+            URLQueryItem(name: "regionCode", value: "SE"),
+            URLQueryItem(name: "safeSearch", value: "strict")
+        ]
+
+        if let pageToken {
+            parameters.append(
+                URLQueryItem(name: "pageToken", value: pageToken)
+            )
+        }
+
+        return try await performRequest(
+            endpoint: "search",
+            parameters: parameters,
+            responseType: YouTubeSearchResponse.self
+        )
+    }
+
+    // MARK: - Video and channel metadata
+
+    func fetchMetadata(
+        videoIDs: [String]
+    ) async throws -> [String: YouTubeVideoMetadata] {
+
+        let uniqueVideoIDs = Array(Set(videoIDs))
+
+        guard !uniqueVideoIDs.isEmpty else {
+            return [:]
+        }
+
+        let videoResponse: YouTubeVideoDetailsResponse =
+            try await performRequest(
+                endpoint: "videos",
+                parameters: [
+                    URLQueryItem(
+                        name: "part",
+                        value: "contentDetails,snippet"
+                    ),
+                    URLQueryItem(
+                        name: "id",
+                        value: uniqueVideoIDs.joined(separator: ",")
+                    )
+                ],
+                responseType: YouTubeVideoDetailsResponse.self
+            )
+
+        let channelIDs = Array(
+            Set(
+                videoResponse.items.compactMap {
+                    $0.snippet.channelId
+                }
+            )
+        )
+
+        var channelThumbnails: [String: URL] = [:]
+
+        // A channel-thumbnail failure should not discard video durations.
+        if !channelIDs.isEmpty {
+            do {
+                channelThumbnails = try await fetchChannelThumbnails(
+                    channelIDs: channelIDs
+                )
+            } catch {
+                print("Could not load channel thumbnails: \(error)")
+            }
+        }
+
+        var result: [String: YouTubeVideoMetadata] = [:]
+
+        for item in videoResponse.items {
+            let channelID = item.snippet.channelId
+
+            result[item.id] = YouTubeVideoMetadata(
+                durationSeconds: Self.durationInSeconds(
+                    item.contentDetails.duration
+                ),
+                publishedAt: Self.parseDate(
+                    item.snippet.publishedAt
+                ),
+                channelID: channelID,
+                channelThumbnailURL: channelID.flatMap {
+                    channelThumbnails[$0]
+                }
+            )
+        }
+
+        return result
+    }
+
+    private func fetchChannelThumbnails(
+        channelIDs: [String]
+    ) async throws -> [String: URL] {
+
+        let response: YouTubeChannelResponse =
+            try await performRequest(
+                endpoint: "channels",
+                parameters: [
+                    URLQueryItem(name: "part", value: "snippet"),
+                    URLQueryItem(
+                        name: "id",
+                        value: channelIDs.joined(separator: ",")
+                    )
+                ],
+                responseType: YouTubeChannelResponse.self
+            )
+
+        var thumbnails: [String: URL] = [:]
+
+        for channel in response.items {
+            let thumbnail =
+                channel.snippet.thumbnails.high
+                ?? channel.snippet.thumbnails.medium
+                ?? channel.snippet.thumbnails.defaultThumbnail
+
+            if let thumbnail,
+               let url = URL(string: thumbnail.url) {
+                thumbnails[channel.id] = url
+            }
+        }
+
+        return thumbnails
+    }
+
+    // MARK: - Request handling
+
+    private func performRequest<T: Decodable>(
+        endpoint: String,
+        parameters: [URLQueryItem],
+        responseType: T.Type
+    ) async throws -> T {
+
+        let cleanedAPIKey = apiKey.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        guard !cleanedAPIKey.isEmpty else {
+            throw YouTubeServiceError.missingAPIKey
+        }
+
+        guard var components = URLComponents(
+            string: "\(baseURL)/\(endpoint)"
+        ) else {
+            throw YouTubeServiceError.invalidURL
+        }
+
+        components.queryItems = parameters
+
+        guard let url = components.url else {
+            throw YouTubeServiceError.invalidURL
+        }
+
+        var request = URLRequest(url: url)
+
+        request.setValue(
+            cleanedAPIKey,
+            forHTTPHeaderField: "X-Goog-Api-Key"
+        )
+
+        if let bundleID = Bundle.main.bundleIdentifier {
+            request.setValue(
+                bundleID,
+                forHTTPHeaderField: "X-Ios-Bundle-Identifier"
+            )
+        }
+
+        let (data, response) = try await URLSession.shared.data(
+            for: request
+        )
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw YouTubeServiceError.invalidResponse
+        }
+
+        guard httpResponse.statusCode == 200 else {
+            let message = String(
+                data: data,
+                encoding: .utf8
+            ) ?? "Unknown YouTube API error."
+
+            throw YouTubeServiceError.apiError(message)
+        }
+
+        return try JSONDecoder().decode(
+            responseType,
+            from: data
+        )
+    }
+
+    // MARK: - Formatting helpers
+
+    private static func durationInSeconds(
+        _ duration: String
+    ) -> Int? {
+
+        let pattern = #"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?"#
+
+        guard let regex = try? NSRegularExpression(
+            pattern: pattern
+        ) else {
+            return nil
+        }
+
+        let range = NSRange(
+            duration.startIndex..<duration.endIndex,
+            in: duration
+        )
+
+        guard let match = regex.firstMatch(
+            in: duration,
+            range: range
+        ) else {
+            return nil
+        }
+
+        func component(_ index: Int) -> Int {
+            guard
+                let range = Range(match.range(at: index), in: duration)
+            else {
+                return 0
+            }
+
+            return Int(duration[range]) ?? 0
+        }
+
+        let hours = component(1)
+        let minutes = component(2)
+        let seconds = component(3)
+
+        return hours * 3600 + minutes * 60 + seconds
+    }
+
+    private static func parseDate(_ value: String?) -> Date? {
+        guard let value else {
+            return nil
+        }
+
+        let formatter = ISO8601DateFormatter()
+
+        if let date = formatter.date(from: value) {
+            return date
+        }
+
+        formatter.formatOptions = [
+            .withInternetDateTime,
+            .withFractionalSeconds
+        ]
+
+        return formatter.date(from: value)
+    }
+}

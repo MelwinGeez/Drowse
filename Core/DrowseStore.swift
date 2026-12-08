@@ -1,0 +1,1193 @@
+//  DrowseStore.swift
+//  Drowse
+//  Created by Melwin Gustafsson on 2026-12-07.
+
+import SwiftUI
+import UIKit
+import Combine
+
+@MainActor
+final class DrowseStore: ObservableObject {
+
+
+    // MARK: - Navigation
+
+    @Published var selectedTab: AppTab = .home
+    @Published private(set) var selectedCategory: SleepCategory = .forYou
+    @Published private(set) var customCategories: [DrowseCustomCategory] = []
+    @Published private(set) var selectedCustomCategoryID: UUID? = nil
+    
+    // MARK: - Feed
+
+    @Published private(set) var homeVideos: [SleepVideo] = []
+    @Published private(set) var isLoadingFeed = false
+    @Published private(set) var isLoadingMore = false
+    @Published private(set) var feedStatusNote: String? = nil
+
+    // MARK: - User activity
+
+    @Published private(set) var historyVideos: [SleepVideo] = []
+    @Published private(set) var savedVideoIDs: Set<String> = []
+    @Published private(set) var followedChannels: Set<String> = []
+    @Published private(set) var likedVideoIDs: Set<String> = []
+    @Published private(set) var dislikedVideoIDs: Set<String> = []
+    @Published private(set) var playlists: [DrowsePlaylist] = []
+    @Published private(set) var hasWatchLaterPlaylist = false
+
+    // MARK: - Video player
+
+    @Published private(set) var activeVideo: SleepVideo? = nil
+    @Published private(set) var isPlaying = false
+
+    // MARK: - Sleep settings
+
+    @Published var sleepMinutesRemaining = 30
+    @Published var fadeOutSeconds = 60
+    @Published var blackoutWhenTimerEnds = true
+
+    @Published private(set) var isFadingToBlack = false
+    @Published private(set) var isScreenBlackedOut = false
+
+    @Published var maxVolumeCap: Double = 0.45
+    @Published var softTrebleEnabled = true
+    @Published var trebleWarmth: Double = 0.65
+    
+    // MARK: - Appearance settings
+
+    @Published var liquidGlassTransparency: Double = {
+        UserDefaults.standard.object(
+            forKey: "Drowse.LiquidGlassTransparency"
+        ) as? Double ?? 0.72
+    }() {
+        didSet {
+            UserDefaults.standard.set(
+                liquidGlassTransparency,
+                forKey: "Drowse.LiquidGlassTransparency"
+            )
+        }
+    }
+
+    // MARK: - Internal services
+
+    private let youtubeService = YouTubeService()
+
+    private var categoryCache: [SleepCategory: [SleepVideo]] = [:]
+    private var nextPageTokens: [SleepCategory: String] = [:]
+    private var queryVariantIndices: [SleepCategory: Int] = [:]
+    private var activeSearchQueries: [SleepCategory: String] = [:]
+    private var lastRefreshDates: [SleepCategory: Date] = [:]
+    private var customCategoryCache: [UUID: [SleepVideo]] = [:]
+    private var customCategoryNextPageTokens: [UUID: String] = [:]
+    private var customCategoryLastRefreshDates: [UUID: Date] = [:]
+    private var activeFeedRequestID: UUID? = nil
+    private var sleepTimerTask: Task<Void, Never>? = nil
+    private var fadeTask: Task<Void, Never>? = nil
+
+    private let cacheLifetime: TimeInterval = 6 * 60 * 60
+
+    // MARK: - Initialization
+
+    init() {
+        restoreSavedState()
+
+        // Allow iOS to use its normal Auto-Lock behaviour.
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    deinit {
+        sleepTimerTask?.cancel()
+        fadeTask?.cancel()
+    }
+
+    // MARK: - Persistence
+
+    private func restoreSavedState() {
+        let state = DrowsePersistence.load()
+
+        historyVideos = state.historyVideos
+        savedVideoIDs = state.savedVideoIDs
+        followedChannels = state.followedChannels
+        likedVideoIDs = state.likedVideoIDs
+        dislikedVideoIDs = state.dislikedVideoIDs
+        selectedCategory = state.selectedCategory
+        categoryCache = state.categoryCache
+        nextPageTokens = state.nextPageTokens
+        queryVariantIndices = state.queryVariantIndices
+        activeSearchQueries = state.activeSearchQueries
+        lastRefreshDates = state.lastRefreshDates
+
+        homeVideos = categoryCache[selectedCategory] ?? []
+        
+        playlists = DrowsePlaylistPersistence.loadPlaylists()
+        customCategories = DrowseCustomCategoryPersistence.load()
+
+        // Preserve any videos saved before Watch Later existed.
+        hasWatchLaterPlaylist =
+            DrowsePlaylistPersistence.watchLaterWasCreated()
+            || !savedVideoIDs.isEmpty
+
+        if hasWatchLaterPlaylist {
+            DrowsePlaylistPersistence.setWatchLaterCreated(true)
+        }
+    }
+
+    private func saveState() {
+        let state = DrowseSavedState(
+            historyVideos: historyVideos,
+            savedVideoIDs: savedVideoIDs,
+            followedChannels: followedChannels,
+            likedVideoIDs: likedVideoIDs,
+            dislikedVideoIDs: dislikedVideoIDs,
+            selectedCategory: selectedCategory,
+            categoryCache: categoryCache,
+            nextPageTokens: nextPageTokens,
+            queryVariantIndices: queryVariantIndices,
+            activeSearchQueries: activeSearchQueries,
+            lastRefreshDates: lastRefreshDates
+        )
+
+        DrowsePersistence.save(state)
+    }
+
+    // MARK: - Feed management
+
+    func refreshFeedIfNeeded() {
+        Task {
+            await loadCategoryFeed()
+        }
+    }
+
+    func selectCategory(_ category: SleepCategory) {
+        guard
+            selectedCategory != category
+            || selectedCustomCategoryID != nil
+        else {
+            return
+        }
+
+        activeFeedRequestID = nil
+        selectedCustomCategoryID = nil
+        selectedCategory = category
+
+        homeVideos = categoryCache[category] ?? []
+        feedStatusNote = nil
+
+        saveState()
+
+        Task {
+            await loadCategoryFeed()
+        }
+    }
+    
+    func selectCustomCategory(_ category: DrowseCustomCategory) {
+        guard selectedCustomCategoryID != category.id else {
+            return
+        }
+
+        activeFeedRequestID = nil
+
+        selectedCustomCategoryID = category.id
+        selectedCategory = .forYou
+
+        homeVideos = customCategoryCache[category.id] ?? []
+        feedStatusNote = nil
+
+        Task {
+            await loadCategoryFeed()
+        }
+    }
+
+    func loadCategoryFeed(forceNetwork: Bool = false) async {
+        if let customID = selectedCustomCategoryID {
+            await loadCustomCategoryFeed(
+                id: customID,
+                forceNetwork: forceNetwork
+            )
+            return
+        }
+        
+        let category = selectedCategory
+        let now = Date()
+
+        let cachedVideos = categoryCache[category] ?? []
+        let lastRefresh = lastRefreshDates[category]
+
+        let cacheIsFresh: Bool
+
+        if let lastRefresh {
+            cacheIsFresh = now.timeIntervalSince(lastRefresh) < cacheLifetime
+        } else {
+            cacheIsFresh = false
+        }
+
+        // Show cached videos immediately, then fill in missing metadata.
+        if !cachedVideos.isEmpty {
+            homeVideos = cachedVideos
+
+            let enrichedVideos = await enrichCachedVideos(cachedVideos)
+
+            guard selectedCategory == category else {
+                return
+            }
+
+            homeVideos = enrichedVideos
+            categoryCache[category] = enrichedVideos
+
+            saveState()
+        }
+
+        // Don't make another API request if the cache is still fresh,
+        // unless the user explicitly requested a refresh.
+        if cacheIsFresh && !forceNetwork {
+            isLoadingFeed = false
+            return
+        }
+
+        let requestID = UUID()
+        activeFeedRequestID = requestID
+
+        isLoadingFeed = true
+        feedStatusNote = nil
+
+        let query = searchQuery(for: category)
+
+        do {
+            let response = try await youtubeService.searchVideos(
+                query: query
+            )
+
+            // Ignore outdated requests if the user changed categories.
+            guard
+                activeFeedRequestID == requestID,
+                selectedCategory == category
+            else {
+                return
+            }
+
+            let videos = await makeSleepVideos(
+                from: response.items,
+                category: category
+            )
+            guard
+                activeFeedRequestID == requestID,
+                selectedCategory == category
+            else {
+                return
+            }
+
+            categoryCache[category] = videos
+            nextPageTokens[category] = response.nextPageToken
+            lastRefreshDates[category] = Date()
+
+            homeVideos = videos
+            isLoadingFeed = false
+            feedStatusNote = videos.isEmpty
+                ? "No videos were found. Try another category."
+                : nil
+
+            saveState()
+
+        } catch {
+            guard activeFeedRequestID == requestID else {
+                return
+            }
+
+            isLoadingFeed = false
+
+            if homeVideos.isEmpty {
+                feedStatusNote = error.localizedDescription
+            } else {
+                feedStatusNote = "Showing saved results. Could not refresh."
+            }
+        }
+    }
+    
+    private func loadCustomCategoryFeed(
+        id: UUID,
+        forceNetwork: Bool = false
+    ) async {
+        guard let category = customCategories.first(
+            where: { $0.id == id }
+        ) else {
+            return
+        }
+
+        let cachedVideos = customCategoryCache[id] ?? []
+
+        if !cachedVideos.isEmpty {
+            homeVideos = cachedVideos
+        }
+
+        let lastRefresh = customCategoryLastRefreshDates[id]
+
+        if let lastRefresh,
+           Date().timeIntervalSince(lastRefresh) < cacheLifetime,
+           !forceNetwork {
+            isLoadingFeed = false
+            return
+        }
+
+        let requestID = UUID()
+        activeFeedRequestID = requestID
+
+        isLoadingFeed = true
+        feedStatusNote = nil
+
+        do {
+            let response = try await youtubeService.searchVideos(
+                query: category.searchQuery
+            )
+
+            guard
+                activeFeedRequestID == requestID,
+                selectedCustomCategoryID == id
+            else {
+                return
+            }
+
+            let fetchedVideos = await makeSleepVideos(
+                from: response.items,
+                category: .forYou
+            )
+
+            guard
+                activeFeedRequestID == requestID,
+                selectedCustomCategoryID == id
+            else {
+                return
+            }
+
+            let videos = fetchedVideos.map { video -> SleepVideo in
+                var updated = video
+                updated.badgeText = category.name
+                return updated
+            }
+
+            customCategoryCache[id] = videos
+            customCategoryNextPageTokens[id] = response.nextPageToken
+            customCategoryLastRefreshDates[id] = Date()
+
+            homeVideos = videos
+            isLoadingFeed = false
+
+            feedStatusNote = videos.isEmpty
+                ? "No videos were found. Try changing your search terms."
+                : nil
+
+        } catch {
+            guard activeFeedRequestID == requestID else {
+                return
+            }
+
+            isLoadingFeed = false
+            feedStatusNote = error.localizedDescription
+        }
+    }
+
+    func loadMoreVideos() async {
+        if let customID = selectedCustomCategoryID {
+            await loadMoreCustomCategoryVideos(id: customID)
+            return
+        }
+        
+        let category = selectedCategory
+
+        guard
+            !isLoadingMore,
+            !isLoadingFeed,
+            let pageToken = nextPageTokens[category]
+        else {
+            return
+        }
+
+        isLoadingMore = true
+
+        let query = searchQuery(for: category)
+
+        do {
+            let response = try await youtubeService.searchVideos(
+                query: query,
+                pageToken: pageToken
+            )
+
+            guard selectedCategory == category else {
+                isLoadingMore = false
+                return
+            }
+
+            let newVideos = await makeSleepVideos(
+                from: response.items,
+                category: category
+            )
+            guard selectedCategory == category else {
+                isLoadingMore = false
+                return
+            }
+
+            let existingIDs = Set(
+                homeVideos.map(\.youtubeID)
+            )
+
+            let uniqueVideos = newVideos.filter {
+                !existingIDs.contains($0.youtubeID)
+            }
+
+            homeVideos.append(contentsOf: uniqueVideos)
+            categoryCache[category] = homeVideos
+            nextPageTokens[category] = response.nextPageToken
+
+            saveState()
+
+        } catch {
+            feedStatusNote = error.localizedDescription
+        }
+
+        isLoadingMore = false
+    }
+    
+    private func loadMoreCustomCategoryVideos(id: UUID) async {
+        guard
+            selectedCustomCategoryID == id,
+            !isLoadingMore,
+            !isLoadingFeed,
+            let category = customCategories.first(
+                where: { $0.id == id }
+            ),
+            let pageToken = customCategoryNextPageTokens[id]
+        else {
+            return
+        }
+
+        isLoadingMore = true
+        defer {
+            isLoadingMore = false
+        }
+
+        do {
+            let response = try await youtubeService.searchVideos(
+                query: category.searchQuery,
+                pageToken: pageToken
+            )
+
+            guard selectedCustomCategoryID == id else {
+                return
+            }
+
+            let fetchedVideos = await makeSleepVideos(
+                from: response.items,
+                category: .forYou
+            )
+
+            guard selectedCustomCategoryID == id else {
+                return
+            }
+
+            let newVideos = fetchedVideos.map { video -> SleepVideo in
+                var updated = video
+                updated.badgeText = category.name
+                return updated
+            }
+
+            let existingIDs = Set(
+                homeVideos.map(\.youtubeID)
+            )
+
+            let uniqueVideos = newVideos.filter {
+                !existingIDs.contains($0.youtubeID)
+            }
+
+            homeVideos.append(contentsOf: uniqueVideos)
+
+            customCategoryCache[id] = homeVideos
+            customCategoryNextPageTokens[id] = response.nextPageToken
+
+        } catch {
+            feedStatusNote = error.localizedDescription
+        }
+    }
+
+    private func searchQuery(for category: SleepCategory) -> String {
+        if let activeQuery = activeSearchQueries[category] {
+            return activeQuery
+        }
+
+        let queries = category.searchQueries
+
+        guard !queries.isEmpty else {
+            return "sleep ambience"
+        }
+
+        let index = queryVariantIndices[category] ?? 0
+        let safeIndex = index % queries.count
+
+        let query = queries[safeIndex]
+
+        queryVariantIndices[category] = (safeIndex + 1) % queries.count
+
+        return query
+    }
+
+    private func makeSleepVideos(
+        from items: [YouTubeSearchItem],
+        category: SleepCategory
+    ) async -> [SleepVideo] {
+
+        let videoIDs = items.compactMap {
+            $0.id.videoId
+        }
+
+        var metadata: [String: YouTubeVideoMetadata] = [:]
+
+        do {
+            metadata = try await youtubeService.fetchMetadata(
+                videoIDs: videoIDs
+            )
+        } catch {
+            print("Could not load video metadata: \(error)")
+        }
+
+        let videos = items.compactMap { item -> SleepVideo? in
+            guard
+                let videoID = item.id.videoId,
+                !videoID.isEmpty
+            else {
+                return nil
+            }
+
+            let thumbnail =
+                item.snippet.thumbnails.high
+                ?? item.snippet.thumbnails.medium
+                ?? item.snippet.thumbnails.defaultThumbnail
+
+            let thumbnailURL = thumbnail.flatMap {
+                URL(string: $0.url)
+            }
+
+            let videoMetadata = metadata[videoID]
+
+            return SleepVideo(
+                id: UUID().uuidString,
+                youtubeID: videoID,
+                title: item.snippet.title,
+                channel: item.snippet.channelTitle,
+                category: category,
+                subtitleText: item.snippet.description ?? "",
+                accentSymbol: "moon.stars.fill",
+                description: item.snippet.description ?? "",
+                customThumbnailURL: thumbnailURL,
+                badgeText: category.rawValue,
+                durationSeconds: videoMetadata?.durationSeconds,
+                publishedAt: videoMetadata?.publishedAt,
+                channelID: videoMetadata?.channelID,
+                channelThumbnailURL: videoMetadata?.channelThumbnailURL
+            )
+        }
+
+        let videosWithoutShorts = excludingShortFormVideos(videos)
+
+        return balanceVideoDurations(
+            videosWithoutShorts,
+            category: category
+        )
+    }
+    
+    // MARK: - Short-form video filtering
+
+    private func excludingShortFormVideos(
+        _ videos: [SleepVideo]
+    ) -> [SleepVideo] {
+        videos.filter { video in
+            // Keep videos with unknown duration rather than accidentally
+            // emptying the feed if YouTube metadata cannot be retrieved.
+            guard let duration = video.durationSeconds else {
+                return true
+            }
+
+            return duration >= 4 * 60
+        }
+    }
+    
+    private func balanceVideoDurations(
+        _ videos: [SleepVideo],
+        category: SleepCategory
+    ) -> [SleepVideo] {
+
+        let shortVideos = videos.filter {
+            guard let duration = $0.durationSeconds else {
+                return false
+            }
+            return duration <= 90 * 60
+        }
+
+        let mediumVideos = videos.filter {
+            guard let duration = $0.durationSeconds else {
+                return false
+            }
+            return duration > 90 * 60 && duration <= 3 * 60 * 60
+        }
+
+        let longVideos = videos.filter {
+            guard let duration = $0.durationSeconds else {
+                return false
+            }
+            return duration > 3 * 60 * 60
+        }
+
+        let unknownVideos = videos.filter {
+            $0.durationSeconds == nil
+        }
+
+        let creatorFocusedCategories: Set<SleepCategory> = [
+            .gaming,
+            .spooky,
+            .stories,
+            .asmr
+        ]
+
+        // 0 = short, 1 = medium, 2 = long.
+        let pattern: [Int]
+
+        if category == .forYou || creatorFocusedCategories.contains(category) {
+            // Approximately 60% short, 20% medium, 20% long.
+            pattern = [0, 0, 1, 0, 2]
+        } else {
+            // Ambient categories have more room for extended videos.
+            pattern = [2, 1, 2, 0]
+        }
+
+        var shortIndex = 0
+        var mediumIndex = 0
+        var longIndex = 0
+
+        var result: [SleepVideo] = []
+
+        let knownCount =
+            shortVideos.count
+            + mediumVideos.count
+            + longVideos.count
+
+        while result.count < knownCount {
+            var addedVideo = false
+
+            for band in pattern {
+                switch band {
+                case 0 where shortIndex < shortVideos.count:
+                    result.append(shortVideos[shortIndex])
+                    shortIndex += 1
+                    addedVideo = true
+
+                case 1 where mediumIndex < mediumVideos.count:
+                    result.append(mediumVideos[mediumIndex])
+                    mediumIndex += 1
+                    addedVideo = true
+
+                case 2 where longIndex < longVideos.count:
+                    result.append(longVideos[longIndex])
+                    longIndex += 1
+                    addedVideo = true
+
+                default:
+                    continue
+                }
+
+                if addedVideo {
+                    break
+                }
+            }
+
+            // If a preferred duration group is exhausted,
+            // take the next available video from another group.
+            if !addedVideo {
+                if shortIndex < shortVideos.count {
+                    result.append(shortVideos[shortIndex])
+                    shortIndex += 1
+                } else if mediumIndex < mediumVideos.count {
+                    result.append(mediumVideos[mediumIndex])
+                    mediumIndex += 1
+                } else if longIndex < longVideos.count {
+                    result.append(longVideos[longIndex])
+                    longIndex += 1
+                }
+            }
+        }
+
+        // Keep videos whose duration could not be retrieved.
+        result.append(contentsOf: unknownVideos)
+
+        return result
+    }
+    
+    private func enrichCachedVideos(
+        _ videos: [SleepVideo]
+    ) async -> [SleepVideo] {
+
+        let eligibleVideos = excludingShortFormVideos(videos)
+
+        let videosNeedingMetadata = eligibleVideos.filter {
+            $0.durationSeconds == nil
+            || $0.publishedAt == nil
+            || $0.channelID == nil
+            || $0.channelThumbnailURL == nil
+        }
+
+        guard !videosNeedingMetadata.isEmpty else {
+            return eligibleVideos
+        }
+
+        let ids = videosNeedingMetadata.map(\.youtubeID)
+
+        do {
+            let metadata = try await youtubeService.fetchMetadata(
+                videoIDs: ids
+            )
+
+            let enrichedVideos = eligibleVideos.map { video in
+                guard let details = metadata[video.youtubeID] else {
+                    return video
+                }
+
+                var updated = video
+
+                updated.durationSeconds =
+                    details.durationSeconds ?? updated.durationSeconds
+
+                updated.publishedAt =
+                    details.publishedAt ?? updated.publishedAt
+
+                updated.channelID =
+                    details.channelID ?? updated.channelID
+
+                updated.channelThumbnailURL =
+                    details.channelThumbnailURL ?? updated.channelThumbnailURL
+
+                return updated
+            }
+
+            // Filter again now that missing durations have been retrieved.
+            return excludingShortFormVideos(enrichedVideos)
+
+        } catch {
+            print("Could not update cached video metadata: \(error)")
+            return eligibleVideos
+        }
+    }
+
+    // MARK: - Video playback
+
+    func openVideo(_ video: SleepVideo) {
+        activeVideo = video
+        isPlaying = true
+
+        // Add the video to the beginning of history.
+        historyVideos.removeAll {
+            $0.youtubeID == video.youtubeID
+        }
+
+        historyVideos.insert(video, at: 0)
+
+        // Keep history at a reasonable size.
+        if historyVideos.count > 200 {
+            historyVideos = Array(historyVideos.prefix(200))
+        }
+
+        saveState()
+    }
+
+    func closeVideo() {
+        activeVideo = nil
+        isPlaying = false
+    }
+
+    func setPlaying(_ playing: Bool) {
+        isPlaying = playing
+    }
+
+    // MARK: - Saved videos
+
+    func toggleSaved(_ video: SleepVideo) {
+        if savedVideoIDs.contains(video.youtubeID) {
+            savedVideoIDs.remove(video.youtubeID)
+        } else {
+            savedVideoIDs.insert(video.youtubeID)
+        }
+
+        saveState()
+    }
+
+    func isSaved(_ video: SleepVideo) -> Bool {
+        savedVideoIDs.contains(video.youtubeID)
+    }
+
+    var savedVideos: [SleepVideo] {
+        let allVideos = historyVideos
+            + categoryCache.values.flatMap { $0 }
+
+        var uniqueVideos: [String: SleepVideo] = [:]
+
+        for video in allVideos {
+            uniqueVideos[video.youtubeID] = video
+        }
+
+        return savedVideoIDs.compactMap {
+            uniqueVideos[$0]
+        }
+    }
+    
+    // MARK: - Watch Later
+
+    func toggleWatchLater(_ video: SleepVideo) {
+        if savedVideoIDs.contains(video.youtubeID) {
+            savedVideoIDs.remove(video.youtubeID)
+        } else {
+            hasWatchLaterPlaylist = true
+            DrowsePlaylistPersistence.setWatchLaterCreated(true)
+            savedVideoIDs.insert(video.youtubeID)
+        }
+
+        saveState()
+    }
+
+    func isInWatchLater(_ video: SleepVideo) -> Bool {
+        savedVideoIDs.contains(video.youtubeID)
+    }
+
+    // MARK: - Custom playlists
+
+    func createPlaylist(name: String) {
+        let cleanedName = name.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        guard !cleanedName.isEmpty else {
+            return
+        }
+
+        let playlist = DrowsePlaylist(name: cleanedName)
+        playlists.append(playlist)
+
+        DrowsePlaylistPersistence.savePlaylists(playlists)
+    }
+
+    func deletePlaylist(_ playlist: DrowsePlaylist) {
+        playlists.removeAll {
+            $0.id == playlist.id
+        }
+
+        DrowsePlaylistPersistence.savePlaylists(playlists)
+    }
+
+    func addToPlaylist(
+        _ video: SleepVideo,
+        playlistID: UUID
+    ) {
+        guard let index = playlists.firstIndex(
+            where: { $0.id == playlistID }
+        ) else {
+            return
+        }
+
+        guard !playlists[index].videoIDs.contains(video.youtubeID) else {
+            return
+        }
+
+        playlists[index].videoIDs.insert(video.youtubeID, at: 0)
+
+        DrowsePlaylistPersistence.savePlaylists(playlists)
+    }
+
+    func removeFromPlaylist(
+        _ video: SleepVideo,
+        playlistID: UUID
+    ) {
+        guard let index = playlists.firstIndex(
+            where: { $0.id == playlistID }
+        ) else {
+            return
+        }
+
+        playlists[index].videoIDs.removeAll {
+            $0 == video.youtubeID
+        }
+
+        DrowsePlaylistPersistence.savePlaylists(playlists)
+    }
+
+    func videos(in playlist: DrowsePlaylist) -> [SleepVideo] {
+        let allVideos = historyVideos
+            + categoryCache.values.flatMap { $0 }
+            + (activeVideo.map { [$0] } ?? [])
+
+        var uniqueVideos: [String: SleepVideo] = [:]
+
+        for video in allVideos {
+            uniqueVideos[video.youtubeID] = video
+        }
+
+        return playlist.videoIDs.compactMap {
+            uniqueVideos[$0]
+        }
+    }
+
+    // MARK: - Individual history management
+
+    func removeFromHistory(_ video: SleepVideo) {
+        historyVideos.removeAll {
+            $0.youtubeID == video.youtubeID
+        }
+
+        saveState()
+    }
+
+    //MARK – Custom Saved Categories
+    
+    func saveCustomCategory(_ category: DrowseCustomCategory) {
+        guard
+            !category.name.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            ).isEmpty,
+            !category.searchTerms.isEmpty
+        else {
+            return
+        }
+
+        if let index = customCategories.firstIndex(
+            where: { $0.id == category.id }
+        ) {
+            customCategories[index] = category
+        } else {
+            customCategories.append(category)
+        }
+
+        DrowseCustomCategoryPersistence.save(customCategories)
+
+        if selectedCustomCategoryID == category.id {
+            customCategoryCache[category.id] = nil
+            customCategoryLastRefreshDates[category.id] = nil
+
+            Task {
+                await loadCustomCategoryFeed(
+                    id: category.id,
+                    forceNetwork: true
+                )
+            }
+        }
+    }
+
+    func deleteCustomCategory(_ category: DrowseCustomCategory) {
+        customCategories.removeAll {
+            $0.id == category.id
+        }
+
+        customCategoryCache[category.id] = nil
+        customCategoryNextPageTokens[category.id] = nil
+        customCategoryLastRefreshDates[category.id] = nil
+
+        DrowseCustomCategoryPersistence.save(customCategories)
+
+        if selectedCustomCategoryID == category.id {
+            activeFeedRequestID = nil
+            selectedCustomCategoryID = nil
+            selectedCategory = .forYou
+
+            homeVideos = categoryCache[.forYou] ?? []
+
+            Task {
+                await loadCategoryFeed()
+            }
+        }
+    }
+    
+    // MARK: - Followed channels
+
+    func toggleFollow(channel: String) {
+        if followedChannels.contains(channel) {
+            followedChannels.remove(channel)
+        } else {
+            followedChannels.insert(channel)
+        }
+
+        saveState()
+    }
+
+    func isFollowing(channel: String) -> Bool {
+        followedChannels.contains(channel)
+    }
+
+    // MARK: - Likes and dislikes
+
+    func toggleLike(_ video: SleepVideo) {
+        let videoID = video.youtubeID
+
+        if likedVideoIDs.contains(videoID) {
+            likedVideoIDs.remove(videoID)
+        } else {
+            likedVideoIDs.insert(videoID)
+            dislikedVideoIDs.remove(videoID)
+        }
+
+        saveState()
+    }
+
+    func toggleDislike(_ video: SleepVideo) {
+        let videoID = video.youtubeID
+
+        if dislikedVideoIDs.contains(videoID) {
+            dislikedVideoIDs.remove(videoID)
+        } else {
+            dislikedVideoIDs.insert(videoID)
+            likedVideoIDs.remove(videoID)
+        }
+
+        saveState()
+    }
+
+    func isLiked(_ video: SleepVideo) -> Bool {
+        likedVideoIDs.contains(video.youtubeID)
+    }
+
+    func isDisliked(_ video: SleepVideo) -> Bool {
+        dislikedVideoIDs.contains(video.youtubeID)
+    }
+
+    // MARK: - History
+
+    func clearHistory() {
+        historyVideos.removeAll()
+        saveState()
+    }
+
+    // MARK: - Sleep timer
+
+    func setSleepTimer(minutes: Int) {
+        sleepTimerTask?.cancel()
+
+        sleepMinutesRemaining = max(0, minutes * 60)
+
+        guard sleepMinutesRemaining > 0 else {
+            return
+        }
+
+        sleepTimerTask = Task { [weak self] in
+            guard let self else {
+                return
+            }
+
+            while self.sleepMinutesRemaining > 0 {
+                do {
+                    try await Task.sleep(
+                        nanoseconds: 1_000_000_000
+                    )
+                } catch {
+                    return
+                }
+
+                if Task.isCancelled {
+                    return
+                }
+
+                self.sleepMinutesRemaining -= 1
+            }
+
+            if self.blackoutWhenTimerEnds {
+                self.beginFadeToSleep()
+            } else {
+                self.setPlaying(false)
+            }
+        }
+    }
+
+    func cancelSleepTimer() {
+        sleepTimerTask?.cancel()
+        sleepTimerTask = nil
+        sleepMinutesRemaining = 0
+    }
+
+    var formattedSleepTime: String {
+        let minutes = sleepMinutesRemaining / 60
+        let seconds = sleepMinutesRemaining % 60
+
+        return String(
+            format: "%02d:%02d",
+            minutes,
+            seconds
+        )
+    }
+
+    // MARK: - Fade to Black
+
+    func beginFadeToSleep() {
+        fadeTask?.cancel()
+
+        isFadingToBlack = true
+        isScreenBlackedOut = false
+
+        // Let iOS manage Auto-Lock normally.
+        UIApplication.shared.isIdleTimerDisabled = false
+
+        fadeTask = Task { [weak self] in
+            do {
+                try await Task.sleep(
+                    nanoseconds: 2_500_000_000
+                )
+            } catch {
+                return
+            }
+
+            guard let self, !Task.isCancelled else {
+                return
+            }
+
+            self.isPlaying = false
+            self.isScreenBlackedOut = true
+            self.isFadingToBlack = false
+        }
+    }
+
+    func fadeToBlack() {
+        beginFadeToSleep()
+    }
+
+    func wakeScreen() {
+        fadeTask?.cancel()
+        fadeTask = nil
+
+        isFadingToBlack = false
+        isScreenBlackedOut = false
+
+        // The user can wake the screen without automatically
+        // restarting the video.
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    // MARK: - Reset
+
+    func resetUserData() {
+        cancelSleepTimer()
+        closeVideo()
+        
+        customCategories.removeAll()
+        selectedCustomCategoryID = nil
+
+        customCategoryCache.removeAll()
+        customCategoryNextPageTokens.removeAll()
+        customCategoryLastRefreshDates.removeAll()
+
+        DrowseCustomCategoryPersistence.save([])
+
+        historyVideos.removeAll()
+        savedVideoIDs.removeAll()
+        followedChannels.removeAll()
+        likedVideoIDs.removeAll()
+        dislikedVideoIDs.removeAll()
+
+        categoryCache.removeAll()
+        nextPageTokens.removeAll()
+        queryVariantIndices.removeAll()
+        activeSearchQueries.removeAll()
+        lastRefreshDates.removeAll()
+
+        homeVideos.removeAll()
+
+        saveState()
+    }
+}

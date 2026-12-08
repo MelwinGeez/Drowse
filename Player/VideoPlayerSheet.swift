@@ -1,0 +1,295 @@
+//  VideoPlayerSheet.swift
+//  Drowse
+//  Created by Melwin Gustafsson on 2026-12-07.
+
+import SwiftUI
+
+struct VideoPlayerSheet: View {
+    let video: SleepVideo
+
+    @ObservedObject var store: DrowseStore
+
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var showingSettings = false
+    @State private var showingNotes = false
+    @State private var showingReportAlert = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 19) {
+                    playerSection
+
+                    videoInformation
+
+                    actionButtons
+
+                    channelSection
+
+                    descriptionSection
+                }
+                .padding(.bottom, 35)
+            }
+            .background(CozyTheme.background)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        dismiss()
+                        store.closeVideo()
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(CozyTheme.textPrimary)
+                    }
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 19))
+                            .foregroundStyle(CozyTheme.textPrimary)
+                    }
+                    .accessibilityLabel("Sleep settings")
+                }
+            }
+            .toolbarBackground(CozyTheme.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+        }
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $showingSettings) {
+            VideoSettingsSheet(store: store)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showingNotes) {
+            NotesView(video: video)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .alert("Report video", isPresented: $showingReportAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Video reporting is not connected yet. You can report content directly through YouTube.")
+        }
+    }
+
+    // MARK: - Player
+
+    private var playerSection: some View {
+        VStack(spacing: 0) {
+            YouTubePlayer(
+                videoID: video.youtubeID,
+                isPlaying: Binding(
+                    get: { store.isPlaying },
+                    set: { store.setPlaying($0) }
+                )
+            )
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 17))
+        }
+        .padding(.horizontal, 12)
+    }
+
+    // MARK: - Video information
+
+    private var videoInformation: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(video.title)
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundStyle(CozyTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 7) {
+                Text(video.channel)
+
+                Text("•")
+
+                Text(video.category.rawValue)
+            }
+            .font(.subheadline)
+            .foregroundStyle(CozyTheme.textSecondary)
+        }
+        .padding(.horizontal, 18)
+    }
+
+    // MARK: - Actions
+
+    private var actionButtons: some View {
+        HStack(spacing: 0) {
+            actionButton(
+                symbol: store.isLiked(video) ? "hand.thumbsup.fill" : "hand.thumbsup",
+                title: "Like",
+                selected: store.isLiked(video)
+            ) {
+                store.toggleLike(video)
+            }
+
+            actionButton(
+                symbol: store.isDisliked(video) ? "hand.thumbsdown.fill" : "hand.thumbsdown",
+                title: "Dislike",
+                selected: store.isDisliked(video)
+            ) {
+                store.toggleDislike(video)
+            }
+
+            actionButton(
+                symbol: store.isInWatchLater(video) ? "clock.fill" : "clock",
+                title: "Watch Later",
+                selected: store.isInWatchLater(video)
+            ) {
+                store.toggleWatchLater(video)
+            }
+
+            actionButton(
+                symbol: "note.text",
+                title: "Notes",
+                selected: false
+            ) {
+                showingNotes = true
+            }
+
+            if let shareURL = URL(
+                string: "https://www.youtube.com/watch?v=\(video.youtubeID)"
+            ) {
+                ShareLink(item: shareURL) {
+                    actionLabel(
+                        symbol: "square.and.arrow.up",
+                        title: "Share",
+                        selected: false
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 9)
+    }
+
+    private func actionButton(
+        symbol: String,
+        title: String,
+        selected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            actionLabel(
+                symbol: symbol,
+                title: title,
+                selected: selected
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func actionLabel(
+        symbol: String,
+        title: String,
+        selected: Bool
+    ) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.system(size: 18))
+
+            Text(title)
+                .font(.system(size: 10, weight: .medium))
+        }
+        .foregroundStyle(
+            selected ? CozyTheme.warmAccent : CozyTheme.textSecondary
+        )
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+
+    // MARK: - Channel
+
+    private var channelSection: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "person.crop.circle.fill")
+                .font(.system(size: 36))
+                .foregroundStyle(CozyTheme.secondaryAccent)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(video.channel)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(CozyTheme.textPrimary)
+
+                Text("YouTube channel")
+                    .font(.caption)
+                    .foregroundStyle(CozyTheme.textSecondary)
+            }
+
+            Spacer()
+
+            Button {
+                store.toggleFollow(channel: video.channel)
+            } label: {
+                Text(
+                    store.isFollowing(channel: video.channel)
+                    ? "Following"
+                    : "Follow"
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(
+                    store.isFollowing(channel: video.channel)
+                    ? CozyTheme.textPrimary
+                    : CozyTheme.background
+                )
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .background(
+                    store.isFollowing(channel: video.channel)
+                    ? CozyTheme.elevatedSurface
+                    : CozyTheme.warmAccent
+                )
+                .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(15)
+        .background(CozyTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 15))
+        .padding(.horizontal, 18)
+    }
+
+    // MARK: - Description
+
+    private var descriptionSection: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("About this video")
+                    .font(.headline)
+                    .foregroundStyle(CozyTheme.textPrimary)
+
+                Spacer()
+
+                Menu {
+                    Button(role: .destructive) {
+                        showingReportAlert = true
+                    } label: {
+                        Label("Report video", systemImage: "flag")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .foregroundStyle(CozyTheme.textSecondary)
+                        .padding(7)
+                }
+            }
+
+            Text(
+                video.description.isEmpty
+                ? "No description available."
+                : video.description
+            )
+            .font(.subheadline)
+            .foregroundStyle(CozyTheme.textSecondary)
+            .lineSpacing(4)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(15)
+        .background(CozyTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 15))
+        .padding(.horizontal, 18)
+    }
+}
