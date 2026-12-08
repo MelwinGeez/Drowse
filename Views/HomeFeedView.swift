@@ -10,32 +10,66 @@ struct HomeFeedView: View {
     @State private var showingSearch = false
     @State private var quoteIndex = DrowseQuote.dailyIndex
     @State private var quoteVisible = true
+    @State private var showFloatingCategories = false
     
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 19) {
-                VStack(alignment: .leading, spacing: 19) {
-                    header
-                    categorySelector
+        if #available(iOS 18.0, *) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 13) {
+                    VStack(alignment: .leading, spacing: 19) {
+                        header
+                        categorySelector
+                    }
+                    
+                    feedContent
+                        .padding(.top, 1)
                 }
-                
-                feedContent
-                    .padding(.top, 1)
+                .padding(.horizontal, 18)
+                .padding(.top, 16)
+                .padding(.bottom, 30)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 16)
-            .padding(.bottom, 30)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .scrollIndicators(.hidden)
-        // Deliberately no opaque background here.
-        .task {
-            store.refreshFeedIfNeeded()
-            await rotateQuotes()
-        }
-        .fullScreenCover(isPresented: $showingSearch) {
-            SearchView(store: store)
+            .overlay(alignment: .top) {
+                floatingCategoryBar
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y
+            } action: { _, offset in
+                // Use slightly different thresholds to prevent flickering.
+                let shouldShow = showFloatingCategories
+                    ? offset > 135
+                    : offset > 155
+
+                guard shouldShow != showFloatingCategories else {
+                    return
+                }
+
+                if shouldShow {
+                    // Keep the gentle downward entrance.
+                    withAnimation(
+                        .spring(response: 0.42, dampingFraction: 0.88)
+                    ) {
+                        showFloatingCategories = shouldShow
+                    }
+                } else {
+                    // A simple fade makes the upward disappearance feel smoother.
+                    withAnimation(.easeOut(duration: 0.24)) {
+                        showFloatingCategories = false
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .scrollIndicators(.hidden)
+            // Deliberately no opaque background here.
+            .task {
+                store.refreshFeedIfNeeded()
+                await rotateQuotes()
+            }
+            .fullScreenCover(isPresented: $showingSearch) {
+                SearchView(store: store)
+            }
+        } else {
+            // Fallback on earlier versions
         }
     }
     
@@ -143,14 +177,115 @@ struct HomeFeedView: View {
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0.0),
-                    .init(color: .black, location: 0.035),
-                    .init(color: .black, location: 0.965),
+                    .init(color: .black, location: 0.12),
+                    .init(color: .black, location: 0.88),
                     .init(color: .clear, location: 1.0)
                 ],
                 startPoint: .leading,
                 endPoint: .trailing
             )
         }
+    }
+
+    private var floatingCategoryBar: some View {
+        ScrollView(.horizontal) {
+            Group {
+                if #available(iOS 26.0, *) {
+                    GlassEffectContainer(spacing: 9) {
+                        categoryPills
+                    }
+                } else {
+                    categoryPills
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 9)
+        }
+        .scrollIndicators(.hidden)
+        .mask {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: .black, location: 0.08),
+                    .init(color: .black, location: 0.92),
+                    .init(color: .clear, location: 1.0)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        }
+        .padding(.top, 14)
+        .padding(.bottom, 28)
+        .background(alignment: .top) {
+            GeometryReader { geometry in
+                let screenTopOffset = max(
+                    0,
+                    geometry.frame(in: .global).minY
+                )
+
+                let screenLeftInset = max(
+                    0,
+                    geometry.frame(in: .global).minX
+                )
+
+                ZStack {
+                    Rectangle()
+                        .fill(.ultraThinMaterial.opacity(0.50))
+
+                    LinearGradient(
+                        stops: [
+                            .init(
+                                color: CozyTheme.background.opacity(0.68),
+                                location: 0.0
+                            ),
+                            .init(
+                                color: CozyTheme.background.opacity(0.63),
+                                location: 0.42
+                            ),
+                            .init(
+                                color: CozyTheme.background.opacity(0.38),
+                                location: 0.75
+                            ),
+                            .init(
+                                color: CozyTheme.background.opacity(0.0),
+                                location: 1.0
+                            )
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .frame(
+                    width: geometry.size.width + (screenLeftInset * 2),
+                    height: 145 + screenTopOffset
+                )
+                .offset(x: -screenLeftInset)
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black, location: 0.0),
+                            .init(color: .black, location: 0.55),
+                            .init(
+                                color: .black.opacity(0.7),
+                                location: 0.75
+                            ),
+                            .init(color: .clear, location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .offset(y: -screenTopOffset)
+            }
+            .ignoresSafeArea(edges: [.leading, .trailing])
+            .allowsHitTesting(false)
+        }
+        // Animate the same movement in both directions.
+        .opacity(showFloatingCategories ? 1 : 0)
+        .offset(y: showFloatingCategories ? 0 : -18)
+        .allowsHitTesting(showFloatingCategories)
+        .accessibilityHidden(!showFloatingCategories)
+        .zIndex(10)
     }
     
     private var categoryPills: some View {
@@ -164,12 +299,12 @@ struct HomeFeedView: View {
             }
         }
     }
-
+    
     private func categoryButton(_ category: SleepCategory) -> some View {
         let isSelected =
-            store.selectedCategory == category
-            && store.selectedCustomCategoryID == nil
-
+        store.selectedCategory == category
+        && store.selectedCustomCategoryID == nil
+        
         return Button {
             store.selectCategory(category)
         } label: {
@@ -180,12 +315,12 @@ struct HomeFeedView: View {
         }
         .buttonStyle(.plain)
     }
-
+    
     private func customCategoryButton(
         _ category: DrowseCustomCategory
     ) -> some View {
         let isSelected = store.selectedCustomCategoryID == category.id
-
+        
         return Button {
             store.selectCustomCategory(category)
         } label: {
@@ -196,190 +331,189 @@ struct HomeFeedView: View {
         }
         .buttonStyle(.plain)
     }
-        
-        @ViewBuilder
-        private func categoryPillBackground(
-            isSelected: Bool
-        ) -> some View {
-            if #available(iOS 26.0, *) {
-                Capsule()
-                    .fill(.clear)
-                    .glassEffect(
-                        .regular.tint(
-                            isSelected
-                            ? CozyTheme.warmAccent.opacity(0.10)
-                            : Color.white.opacity(0.015)
-                        ),
-                        in: Capsule()
-                    )
-            } else {
-                Capsule()
-                    .fill(.ultraThinMaterial)
-            }
+    
+    @ViewBuilder
+    private func categoryPillBackground(
+        isSelected: Bool
+    ) -> some View {
+        if #available(iOS 26.0, *) {
+            Capsule()
+                .fill(.clear)
+                .glassEffect(
+                    .regular.tint(
+                        isSelected
+                        ? CozyTheme.warmAccent.opacity(0.10)
+                        : Color.white.opacity(0.015)
+                    ),
+                    in: Capsule()
+                )
+        } else {
+            Capsule()
+                .fill(.ultraThinMaterial)
         }
+    }
     
     @ViewBuilder
     private func categoryPillContent(
         title: String,
         isSelected: Bool
     ) -> some View {
-        let label = Text(title)
-            .font(
-                .system(
-                    size: 16,
-                    weight: isSelected ? .semibold : .medium
+        VStack(spacing: 8) {
+            Text(title)
+                .font(
+                    .system(
+                        size: 17,
+                        weight: isSelected ? .semibold : .medium
+                    )
                 )
-            )
-            .foregroundStyle(CozyTheme.textPrimary)
-            .padding(.horizontal, 15)
-            .padding(.vertical, 10)
+                .foregroundStyle(
+                    isSelected
+                    ? CozyTheme.warmAccent
+                    : CozyTheme.textSecondary
+                )
 
-        if #available(iOS 26.0, *) {
-            label
-                .glassEffect(
-                    .regular.tint(
-                        isSelected
-                        ? CozyTheme.warmAccent.opacity(0.16)
-                        : Color.white.opacity(0.06)
-                    ),
-                    in: Capsule()
+            Capsule()
+                .fill(
+                    isSelected
+                    ? CozyTheme.warmAccent
+                    : .clear
                 )
-                .overlay {
-                    Capsule()
-                        .strokeBorder(
-                            isSelected
-                            ? CozyTheme.warmAccent.opacity(0.48)
-                            : Color.white.opacity(0.12),
-                            lineWidth: 1
-                        )
-                }
-        } else {
-            label
-                .background(.ultraThinMaterial, in: Capsule())
+                .frame(
+                    width: isSelected ? 25 : 0,
+                    height: 2.5
+                )
         }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 11)
+        .frame(minHeight: 50)
+        .contentShape(Rectangle())
+        .animation(
+            .easeInOut(duration: 0.22),
+            value: isSelected
+        )
     }
-        
-        // MARK: - Feed
-        
-        @ViewBuilder
-        private var feedContent: some View {
-            if store.isLoadingFeed && store.homeVideos.isEmpty {
-                VStack(spacing: 14) {
+    
+    // MARK: - Feed
+    
+    @ViewBuilder
+    private var feedContent: some View {
+        if store.isLoadingFeed && store.homeVideos.isEmpty {
+            VStack(spacing: 14) {
+                ProgressView()
+                    .tint(CozyTheme.warmAccent)
+                
+                Text("Finding something peaceful...")
+                    .font(.subheadline)
+                    .foregroundStyle(CozyTheme.textSecondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 75)
+            
+        } else if store.homeVideos.isEmpty {
+            emptyFeed
+            
+        } else {
+            VStack(alignment: .leading, spacing: 15) {
+                if store.isLoadingFeed {
                     ProgressView()
                         .tint(CozyTheme.warmAccent)
-                    
-                    Text("Finding something peaceful...")
-                        .font(.subheadline)
-                        .foregroundStyle(CozyTheme.textSecondary)
+                        .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 75)
-                
-            } else if store.homeVideos.isEmpty {
-                emptyFeed
-                
-            } else {
-                VStack(alignment: .leading, spacing: 15) {
-                    if store.isLoadingFeed {
-                        ProgressView()
-                            .tint(CozyTheme.warmAccent)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                
-                if let message = store.feedStatusNote {
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(CozyTheme.textSecondary)
-                }
-                
-                LazyVStack(spacing: 17) {
-                    ForEach(store.homeVideos) { video in
-                        VideoFeedCard(
-                            video: video,
-                            store: store
-                        )
-                        .onAppear {
-                            if video.id == store.homeVideos.last?.id {
-                                Task {
-                                    await store.loadMoreVideos()
-                                }
+            }
+            
+            if let message = store.feedStatusNote {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(CozyTheme.textSecondary)
+            }
+            
+            LazyVStack(spacing: 17) {
+                ForEach(store.homeVideos) { video in
+                    VideoFeedCard(
+                        video: video,
+                        store: store
+                    )
+                    .onAppear {
+                        if video.id == store.homeVideos.last?.id {
+                            Task {
+                                await store.loadMoreVideos()
                             }
                         }
                     }
                 }
-                
-                if store.isLoadingMore {
-                    ProgressView()
-                        .tint(CozyTheme.warmAccent)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                }
             }
-        }
-        
-        
-        private var emptyFeed: some View {
-            VStack(spacing: 13) {
-                Image(systemName: "moon.zzz")
-                    .font(.system(size: 42))
-                    .foregroundStyle(CozyTheme.warmAccent)
-                
-                Text("Nothing here just yet")
-                    .font(.headline)
-                    .foregroundStyle(CozyTheme.textPrimary)
-                
-                Text(
-                    store.feedStatusNote
-                    ?? "Try refreshing or choosing another category."
-                )
-                .font(.subheadline)
-                .foregroundStyle(CozyTheme.textSecondary)
-                .multilineTextAlignment(.center)
-                
-                Button {
-                    Task {
-                        await store.loadCategoryFeed(forceNetwork: true)
-                    }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(CozyTheme.textPrimary)
-                        .frame(width: 48, height: 48)
-                        .background {
-                            Circle()
-                                .fill(.ultraThinMaterial)
-                        }
-                        .overlay {
-                            Circle()
-                                .strokeBorder(
-                                    CozyTheme.warmAccent.opacity(0.45),
-                                    lineWidth: 1
-                                )
-                        }
-                        .rotationEffect(
-                            .degrees(store.isLoadingFeed ? 360 : 0)
-                        )
-                        .animation(
-                            store.isLoadingFeed
-                            ? .linear(duration: 0.85).repeatForever(
-                                autoreverses: false
-                            )
-                            : .default,
-                            value: store.isLoadingFeed
-                        )
-                }
-                .disabled(store.isLoadingFeed)
-                .accessibilityLabel("Try loading videos again")
-                .padding(.top, 5)
-                
-                .buttonStyle(.borderedProminent)
-                .tint(CozyTheme.warmAccent)
+            
+            if store.isLoadingMore {
+                ProgressView()
+                    .tint(CozyTheme.warmAccent)
+                    .frame(maxWidth: .infinity)
+                    .padding()
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 65)
         }
     }
+    
+    
+    private var emptyFeed: some View {
+        VStack(spacing: 13) {
+            Image(systemName: "moon.zzz")
+                .font(.system(size: 42))
+                .foregroundStyle(CozyTheme.warmAccent)
+            
+            Text("Nothing here just yet")
+                .font(.headline)
+                .foregroundStyle(CozyTheme.textPrimary)
+            
+            Text(
+                store.feedStatusNote
+                ?? "Try refreshing or choosing another category."
+            )
+            .font(.subheadline)
+            .foregroundStyle(CozyTheme.textSecondary)
+            .multilineTextAlignment(.center)
+            
+            Button {
+                Task {
+                    await store.loadCategoryFeed(forceNetwork: true)
+                }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(CozyTheme.textPrimary)
+                    .frame(width: 48, height: 48)
+                    .background {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                    }
+                    .overlay {
+                        Circle()
+                            .strokeBorder(
+                                CozyTheme.warmAccent.opacity(0.45),
+                                lineWidth: 1
+                            )
+                    }
+                    .rotationEffect(
+                        .degrees(store.isLoadingFeed ? 360 : 0)
+                    )
+                    .animation(
+                        store.isLoadingFeed
+                        ? .linear(duration: 0.85).repeatForever(
+                            autoreverses: false
+                        )
+                        : .default,
+                        value: store.isLoadingFeed
+                    )
+            }
+            .disabled(store.isLoadingFeed)
+            .accessibilityLabel("Try loading videos again")
+            .padding(.top, 5)
+            
+            .buttonStyle(.borderedProminent)
+            .tint(CozyTheme.warmAccent)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 65)
+    }
+    
     
     // MARK: - Feed video card
     
@@ -652,3 +786,4 @@ struct HomeFeedView: View {
             return day % collection.count
         }
     }
+}

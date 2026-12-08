@@ -2,7 +2,6 @@
 //  Drowse
 //  Created by Melwin Gustafsson on 2026-12-06.
 
-
 import SwiftUI
 
 struct ContentView: View {
@@ -48,7 +47,6 @@ struct ContentView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BottomNavigationBar(
                 selectedTab: store.selectedTab,
-                transparency: store.liquidGlassTransparency,
                 onSelect: { tab in
                     store.selectedTab = tab
                 }
@@ -75,4 +73,3 @@ struct ContentView: View {
         }
     }
 }
-

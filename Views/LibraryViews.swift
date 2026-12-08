@@ -85,8 +85,6 @@ struct YouView: View {
                 header
                 
                 customCategoriesSection
-                
-                glassAppearanceSection
 
                 savedSection
 
@@ -238,53 +236,6 @@ struct YouView: View {
             }
             .buttonStyle(.plain)
         }
-    }
-    
-    private var glassAppearanceSection: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            HStack {
-                Label(
-                    "Liquid Glass",
-                    systemImage: "slider.horizontal.3"
-                )
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(CozyTheme.textPrimary)
-
-                Spacer()
-
-                Text(
-                    "\(Int(store.liquidGlassTransparency * 100))%"
-                )
-                .font(.system(size: 13, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(CozyTheme.warmAccent)
-            }
-
-            Text(
-                "Adjust how transparent the category selectors and bottom navigation appear."
-            )
-            .font(.subheadline)
-            .foregroundStyle(CozyTheme.textSecondary)
-
-            Slider(
-                value: $store.liquidGlassTransparency,
-                in: 0...1
-            )
-            .tint(CozyTheme.warmAccent)
-
-            HStack {
-                Text("More tinted")
-
-                Spacer()
-
-                Text("More transparent")
-            }
-            .font(.caption)
-            .foregroundStyle(CozyTheme.textSecondary)
-        }
-        .padding(16)
-        .background(CozyTheme.surface.opacity(0.75))
-        .clipShape(RoundedRectangle(cornerRadius: 17))
     }
 }
 
