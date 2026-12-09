@@ -21,7 +21,7 @@ struct BottomNavigationBar: View {
                             .font(.system(size: 18, weight: .medium))
 
                         Text(tab.rawValue)
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.system(size: 9, weight: .semibold))
 
                         Capsule()
                             .fill(
@@ -48,16 +48,17 @@ struct BottomNavigationBar: View {
         .background {
             if #available(iOS 26.0, *) {
                 Capsule()
-                    .fill(.clear)
+                    .fill(CozyTheme.background.opacity(0.38))
                     .glassEffect(
                         .regular.tint(
-                            CozyTheme.warmAccent.opacity(0.19)
+                            CozyTheme.warmAccent.opacity(0.32)
                         ),
                         in: Capsule()
                     )
             } else {
                 Capsule()
-                    .fill(.ultraThinMaterial)
+                    .fill(CozyTheme.background.opacity(0.78))
+                    .background(.ultraThinMaterial, in: Capsule())
             }
         }
         .overlay {

@@ -39,6 +39,11 @@ final class DrowseStore: ObservableObject {
     @Published private(set) var activeVideo: SleepVideo? = nil
     @Published private(set) var isPlaying = false
 
+    @Published private(set) var isPlayerExpanded = false
+    @Published private(set) var isMiniPlayerVisible = false
+
+    let youtubePlayerController = YouTubePlayerController()
+
     // MARK: - Sleep settings
 
     @Published var sleepMinutesRemaining = 30
@@ -212,10 +217,37 @@ final class DrowseStore: ObservableObject {
         let cachedVideos = categoryCache[category] ?? []
         let lastRefresh = lastRefreshDates[category]
 
+        // Check whether the For You feed already contains enough gaming videos.
+        let gamingKeywords = [
+            "gaming",
+            "gameplay",
+            "playthrough",
+            "longplay",
+            "let's play",
+            "minecraft",
+            "stardew"
+        ]
+
+        let cachedGamingVideoCount = cachedVideos.filter { video in
+            let searchableText = """
+            \(video.title) \(video.description)
+            """.lowercased()
+
+            return gamingKeywords.contains { keyword in
+                searchableText.contains(keyword)
+            }
+        }.count
+
+        let needsGamingSeed =
+            category == .forYou && cachedGamingVideoCount < 2
+
+        // A fresh cache is not sufficient if For You still needs gaming videos.
         let cacheIsFresh: Bool
 
         if let lastRefresh {
-            cacheIsFresh = now.timeIntervalSince(lastRefresh) < cacheLifetime
+            cacheIsFresh =
+                now.timeIntervalSince(lastRefresh) < cacheLifetime
+                && !needsGamingSeed
         } else {
             cacheIsFresh = false
         }
@@ -256,7 +288,46 @@ final class DrowseStore: ObservableObject {
                 query: query
             )
 
-            // Ignore outdated requests if the user changed categories.
+            var feedItems = response.items
+
+            // Give a fresh For You feed a small gaming presence.
+            // The regular search remains the source for pagination.
+            if category == .forYou && needsGamingSeed {
+                do {
+                    let gamingResponse = try await youtubeService.searchVideos(
+                        query: "cozy gaming longplay relaxing gameplay no commentary"
+                    )
+
+                    let existingIDs = Set(
+                        feedItems.compactMap { $0.id.videoId }
+                    )
+
+                    let uniqueGamingItems = gamingResponse.items.filter { item in
+                        guard let videoID = item.id.videoId else {
+                            return false
+                        }
+
+                        return !existingIDs.contains(videoID)
+                    }
+
+                    // Insert up to two gaming videos near the beginning.
+                    for (offset, item) in uniqueGamingItems.prefix(2)
+                        .enumerated().reversed() {
+
+                        let insertionIndex = min(
+                            offset == 0 ? 2 : 7,
+                            feedItems.count
+                        )
+
+                        feedItems.insert(item, at: insertionIndex)
+                    }
+
+                } catch {
+                    // Keep the normal For You feed if the extra search fails.
+                    print("Could not load initial gaming recommendations: \(error)")
+                }
+            }
+
             guard
                 activeFeedRequestID == requestID,
                 selectedCategory == category
@@ -264,16 +335,12 @@ final class DrowseStore: ObservableObject {
                 return
             }
 
+            // Convert the combined results into Drowse videos.
             let videos = await makeSleepVideos(
-                from: response.items,
+                from: feedItems,
                 category: category
             )
-            guard
-                activeFeedRequestID == requestID,
-                selectedCategory == category
-            else {
-                return
-            }
+
 
             categoryCache[category] = videos
             nextPageTokens[category] = response.nextPageToken
@@ -778,6 +845,9 @@ final class DrowseStore: ObservableObject {
         activeVideo = video
         isPlaying = true
 
+        isPlayerExpanded = true
+        isMiniPlayerVisible = false
+
         // Add the video to the beginning of history.
         historyVideos.removeAll {
             $0.youtubeID == video.youtubeID
@@ -793,9 +863,40 @@ final class DrowseStore: ObservableObject {
         saveState()
     }
 
+    // Collapse the full player without stopping playback.
+    func collapsePlayer() {
+        guard activeVideo != nil else {
+            return
+        }
+
+        isPlayerExpanded = false
+    }
+
+    // Called after the full-screen player has finished dismissing.
+    func showMiniPlayerIfNeeded() {
+        guard activeVideo != nil, !isPlayerExpanded else {
+            return
+        }
+
+        isMiniPlayerVisible = true
+    }
+
+    // Reopen the full player from the mini-player.
+    func expandPlayer() {
+        guard activeVideo != nil else {
+            return
+        }
+
+        isMiniPlayerVisible = false
+        isPlayerExpanded = true
+    }
+
+    // Completely stop playback and remove the mini-player.
     func closeVideo() {
-        activeVideo = nil
         isPlaying = false
+        isPlayerExpanded = false
+        isMiniPlayerVisible = false
+        activeVideo = nil
     }
 
     func setPlaying(_ playing: Bool) {

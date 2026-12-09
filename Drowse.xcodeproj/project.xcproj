@@ -15,6 +15,7 @@
       "kind": "group",
       "path": "Player",
       "children": [
+        { "path": "MiniYouTubePlayer.swift", "target-membership": [ "Drowse/compile-sources" ] },
         { "path": "NotesView.swift", "target-membership": [ "Drowse/compile-sources" ] },
         { "path": "VideoSettingsSheet.swift", "target-membership": [ "Drowse/compile-sources" ] },
         { "path": "VideoPlayerSheet.swift", "target-membership": [ "Drowse/compile-sources" ] },

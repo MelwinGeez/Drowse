@@ -2,13 +2,23 @@
 //  Drowse
 //  Created by Melwin Gustafsson on 2026-12-07.
 
-
 import SwiftUI
 import WebKit
+import UIKit
+import Combine
 
-struct YouTubePlayer: UIViewRepresentable {
-    let videoID: String
-    @Binding var isPlaying: Bool
+// MARK: - Persistent YouTube player controller
+
+@MainActor
+final class YouTubePlayerController: NSObject, ObservableObject, WKNavigationDelegate {
+    let objectWillChange = ObservableObjectPublisher()
+
+
+    let webView: WKWebView
+
+    private var loadedVideoID: String?
+    private var pageLoaded = false
+    private var desiredPlaying = true
 
     private var appOrigin: String {
         let bundleID = Bundle.main.bundleIdentifier
@@ -17,28 +27,47 @@ struct YouTubePlayer: UIViewRepresentable {
         return "https://\(bundleID.lowercased())"
     }
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
-
-    func makeUIView(context: Context) -> WKWebView {
+    override init() {
         let configuration = WKWebViewConfiguration()
 
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
 
-        let webView = WKWebView(
+        webView = WKWebView(
             frame: .zero,
             configuration: configuration
         )
 
-        webView.navigationDelegate = context.coordinator
+        super.init()
+
+        webView.navigationDelegate = self
         webView.isOpaque = false
         webView.backgroundColor = .black
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.backgroundColor = .black
+    }
 
-        context.coordinator.desiredPlaying = isPlaying
+    // Loads a new video only when its ID changes.
+    // Playback updates do not reload the page.
+    func configure(
+        videoID: String,
+        isPlaying: Bool
+    ) {
+        let playbackChanged = desiredPlaying != isPlaying
+        desiredPlaying = isPlaying
+
+        // Only send playback commands when the requested state changes.
+        // Unrelated SwiftUI updates must never restart the video.
+        guard loadedVideoID != videoID else {
+            if playbackChanged {
+                updatePlayback()
+            }
+            return
+        }
+
+        // Only load a new YouTube page when the video actually changes.
+        loadedVideoID = videoID
+        pageLoaded = false
 
         webView.loadHTMLString(
             makeHTML(
@@ -47,33 +76,28 @@ struct YouTubePlayer: UIViewRepresentable {
             ),
             baseURL: URL(string: appOrigin)
         )
-
-        return webView
     }
 
-    func updateUIView(
-        _ webView: WKWebView,
-        context: Context
-    ) {
-        context.coordinator.desiredPlaying = isPlaying
-
-        guard context.coordinator.loaded else {
+    private func updatePlayback() {
+        guard pageLoaded else {
             return
         }
 
-        let playbackValue = isPlaying ? "true" : "false"
+        let playbackValue = desiredPlaying ? "true" : "false"
 
         webView.evaluateJavaScript(
             "window.drowseSetPlayback(\(playbackValue));"
         )
     }
 
-    static func dismantleUIView(
+    // MARK: - WKNavigationDelegate
+
+    func webView(
         _ webView: WKWebView,
-        coordinator: Coordinator
+        didFinish navigation: WKNavigation!
     ) {
-        webView.navigationDelegate = nil
-        webView.stopLoading()
+        pageLoaded = true
+        updatePlayback()
     }
 
     // MARK: - HTML
@@ -86,19 +110,19 @@ struct YouTubePlayer: UIViewRepresentable {
             $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_"
         }
 
-        let autoplay = isPlaying ? "1" : "0"
+        let autoplay = desiredPlaying ? "1" : "0"
 
         return """
         <!DOCTYPE html>
         <html>
         <head>
         <meta name="viewport"
-              content="width=device-width,
-                       initial-scale=1.0,
-                       maximum-scale=1.0">
+        content="width=device-width,
+        initial-scale=1.0,
+        maximum-scale=1.0">
 
         <meta name="referrer"
-              content="strict-origin-when-cross-origin">
+        content="strict-origin-when-cross-origin">
 
         <style>
         html, body {
@@ -172,26 +196,65 @@ struct YouTubePlayer: UIViewRepresentable {
         </html>
         """
     }
+}
 
-    // MARK: - Coordinator
+// MARK: - Player hosting view
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
-        var desiredPlaying = true
-        var loaded = false
+final class YouTubePlayerContainerView: UIView {
 
-        func webView(
-            _ webView: WKWebView,
-            didFinish navigation: WKNavigation!
-        ) {
-            loaded = true
+    private let playerWebView: WKWebView
 
-            let playbackValue = desiredPlaying
-                ? "true"
-                : "false"
+    init(playerWebView: WKWebView) {
+        self.playerWebView = playerWebView
 
-            webView.evaluateJavaScript(
-                "window.drowseSetPlayback(\(playbackValue));"
-            )
-        }
+        super.init(frame: .zero)
+
+        backgroundColor = .black
+        clipsToBounds = true
+
+        addSubview(playerWebView)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+
+        playerWebView.frame = bounds
+    }
+}
+
+// MARK: - SwiftUI player surface
+
+struct YouTubePlayer: UIViewRepresentable {
+
+    let controller: YouTubePlayerController
+    let videoID: String
+
+    @Binding var isPlaying: Bool
+
+    func makeUIView(
+        context: Context
+    ) -> YouTubePlayerContainerView {
+        controller.configure(
+            videoID: videoID,
+            isPlaying: isPlaying
+        )
+
+        return YouTubePlayerContainerView(
+            playerWebView: controller.webView
+        )
+    }
+
+    func updateUIView(
+        _ uiView: YouTubePlayerContainerView,
+        context: Context
+    ) {
+        controller.configure(
+            videoID: videoID,
+            isPlaying: isPlaying
+        )
     }
 }

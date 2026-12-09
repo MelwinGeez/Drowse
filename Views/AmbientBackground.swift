@@ -68,14 +68,14 @@ struct DrowseAmbientBackground: View {
             guard !reduceMotion else { return }
 
             withAnimation(
-                .easeInOut(duration: 42)
+                .easeInOut(duration: 68)
                     .repeatForever(autoreverses: true)
             ) {
                 firstDrift = true
             }
 
             withAnimation(
-                .easeInOut(duration: 55)
+                .easeInOut(duration: 82)
                     .repeatForever(autoreverses: true)
                     .delay(4)
             ) {
@@ -83,7 +83,7 @@ struct DrowseAmbientBackground: View {
             }
 
             withAnimation(
-                .easeInOut(duration: 49)
+                .easeInOut(duration: 74)
                     .repeatForever(autoreverses: true)
                     .delay(9)
             ) {

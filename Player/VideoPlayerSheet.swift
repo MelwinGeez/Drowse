@@ -9,8 +9,6 @@ struct VideoPlayerSheet: View {
 
     @ObservedObject var store: DrowseStore
 
-    @Environment(\.dismiss) private var dismiss
-
     @State private var showingSettings = false
     @State private var showingNotes = false
     @State private var showingReportAlert = false
@@ -35,13 +33,16 @@ struct VideoPlayerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        dismiss()
-                        store.closeVideo()
+                        store.collapsePlayer()
                     } label: {
                         Image(systemName: "chevron.down")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(CozyTheme.textPrimary)
+                            .frame(width: 40, height: 40)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Minimize player")
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
@@ -77,10 +78,11 @@ struct VideoPlayerSheet: View {
     }
 
     // MARK: - Player
-
+    
     private var playerSection: some View {
         VStack(spacing: 0) {
             YouTubePlayer(
+                controller: store.youtubePlayerController,
                 videoID: video.youtubeID,
                 isPlaying: Binding(
                     get: { store.isPlaying },

@@ -6,74 +6,96 @@ import SwiftUI
 
 struct HomeFeedView: View {
     @ObservedObject var store: DrowseStore
-    
+    @Binding var showFloatingCategories: Bool
+    @Binding var isBottomNavigationVisible: Bool
+
+    @State private var previousScrollOffset: CGFloat = 0
     @State private var showingSearch = false
     @State private var quoteIndex = DrowseQuote.dailyIndex
     @State private var quoteVisible = true
-    @State private var showFloatingCategories = false
     
+
     var body: some View {
-        if #available(iOS 18.0, *) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 13) {
-                    VStack(alignment: .leading, spacing: 19) {
-                        header
-                        categorySelector
-                    }
-                    
-                    feedContent
-                        .padding(.top, 1)
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 16)
-                .padding(.bottom, 30)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .overlay(alignment: .top) {
-                floatingCategoryBar
-            }
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.contentOffset.y
-            } action: { _, offset in
-                // Use slightly different thresholds to prevent flickering.
-                let shouldShow = showFloatingCategories
-                    ? offset > 135
-                    : offset > 155
+        Group {
+            if #available(iOS 18.0, *) {
+                ScrollViewReader { _ in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 13) {
+                            VStack(alignment: .leading, spacing: 19) {
+                                header
+                                categorySelector
+                            }
 
-                guard shouldShow != showFloatingCategories else {
-                    return
-                }
+                            feedContent
+                                .padding(.top, 1)
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.top, 16)
+                        .padding(.bottom, 30)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .id("homeFeedTop")
+                    }
+                    .overlay(alignment: .top) {
+                        floatingCategoryBar
+                    }
+                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                        geometry.contentOffset.y
+                    } action: { _, offset in
+                        let currentOffset = max(0, offset)
+                        let scrollDifference = currentOffset - previousScrollOffset
 
-                if shouldShow {
-                    // Keep the gentle downward entrance.
-                    withAnimation(
-                        .spring(response: 0.42, dampingFraction: 0.88)
-                    ) {
-                        showFloatingCategories = shouldShow
-                    }
-                } else {
-                    // A simple fade makes the upward disappearance feel smoother.
-                    withAnimation(.easeOut(duration: 0.24)) {
-                        showFloatingCategories = false
+                        // Keep floating categories available deep in the feed.
+                        let shouldShowCategories = currentOffset > 155
+
+                        if shouldShowCategories != showFloatingCategories {
+                            withAnimation(.easeInOut(duration: 0.3)) {
+                                showFloatingCategories = shouldShowCategories
+                            }
+                        }
+
+                        // Detect scroll direction independently.
+                        if currentOffset <= 20 {
+                            withAnimation(.easeInOut(duration: 0.3)) {
+                                isBottomNavigationVisible = true
+                            }
+                        } else if scrollDifference > 2 {
+                            withAnimation(.easeInOut(duration: 0.3)) {
+                                isBottomNavigationVisible = false
+                            }
+                        } else if scrollDifference < -2 {
+                            withAnimation(.easeInOut(duration: 0.3)) {
+                                isBottomNavigationVisible = true
+                            }
+                        }
+
+                        previousScrollOffset = currentOffset
                     }
                 }
+            } else {
+                // Fallback for iOS versions before iOS 18.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 13) {
+                        VStack(alignment: .leading, spacing: 19) {
+                            header
+                            categorySelector
+                        }
+
+                        feedContent
+                            .padding(.top, 1)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 16)
+                    .padding(.bottom, 30)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .scrollIndicators(.hidden)
-            // Deliberately no opaque background here.
-            .task {
-                store.refreshFeedIfNeeded()
-                await rotateQuotes()
-            }
-            .fullScreenCover(isPresented: $showingSearch) {
-                SearchView(store: store)
-            }
-        } else {
-            // Fallback on earlier versions
+        }
+        .task {
+            await rotateQuotes()
         }
     }
-    
-    
+
+
     // MARK: - Header
     
     private var header: some View {
@@ -154,22 +176,13 @@ struct HomeFeedView: View {
         }
     }
     
-    
     // MARK: - Categories
     
     private var categorySelector: some View {
         ScrollView(.horizontal) {
-            Group {
-                if #available(iOS 26.0, *) {
-                    GlassEffectContainer(spacing: 9) {
-                        categoryPills
-                    }
-                } else {
-                    categoryPills
-                }
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 3)
+            categoryPills
+                .padding(.horizontal, 18)
+                .padding(.vertical, 3)
         }
         .scrollIndicators(.hidden)
         .padding(.horizontal, -18)
@@ -189,18 +202,9 @@ struct HomeFeedView: View {
 
     private var floatingCategoryBar: some View {
         ScrollView(.horizontal) {
-            Group {
-                if #available(iOS 26.0, *) {
-                    GlassEffectContainer(spacing: 9) {
-                        categoryPills
-                    }
-                } else {
-                    categoryPills
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 9)
-        }
+            categoryPills
+                .padding(.horizontal, 20)
+                .padding(.vertical, 9)
         .scrollIndicators(.hidden)
         .mask {
             LinearGradient(
@@ -216,70 +220,20 @@ struct HomeFeedView: View {
         }
         .padding(.top, 14)
         .padding(.bottom, 28)
-        .background(alignment: .top) {
-            GeometryReader { geometry in
-                let screenTopOffset = max(
-                    0,
-                    geometry.frame(in: .global).minY
-                )
-
-                let screenLeftInset = max(
-                    0,
-                    geometry.frame(in: .global).minX
-                )
-
-                ZStack {
-                    Rectangle()
-                        .fill(.ultraThinMaterial.opacity(0.50))
-
-                    LinearGradient(
-                        stops: [
-                            .init(
-                                color: CozyTheme.background.opacity(0.68),
-                                location: 0.0
-                            ),
-                            .init(
-                                color: CozyTheme.background.opacity(0.63),
-                                location: 0.42
-                            ),
-                            .init(
-                                color: CozyTheme.background.opacity(0.38),
-                                location: 0.75
-                            ),
-                            .init(
-                                color: CozyTheme.background.opacity(0.0),
-                                location: 1.0
-                            )
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-                .frame(
-                    width: geometry.size.width + (screenLeftInset * 2),
-                    height: 145 + screenTopOffset
-                )
-                .offset(x: -screenLeftInset)
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black, location: 0.0),
-                            .init(color: .black, location: 0.55),
-                            .init(
-                                color: .black.opacity(0.7),
-                                location: 0.75
-                            ),
-                            .init(color: .clear, location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-                .offset(y: -screenTopOffset)
-            }
-            .ignoresSafeArea(edges: [.leading, .trailing])
-            .allowsHitTesting(false)
+        .background {
+            LinearGradient(
+                colors: [
+                    CozyTheme.background.opacity(0.98),
+                    CozyTheme.background.opacity(0.94),
+                    CozyTheme.background.opacity(0.72),
+                    CozyTheme.background.opacity(0.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .horizontal)
         }
+            
         // Animate the same movement in both directions.
         .opacity(showFloatingCategories ? 1 : 0)
         .offset(y: showFloatingCategories ? 0 : -18)
@@ -331,68 +285,77 @@ struct HomeFeedView: View {
         }
         .buttonStyle(.plain)
     }
-    
-    @ViewBuilder
-    private func categoryPillBackground(
-        isSelected: Bool
-    ) -> some View {
-        if #available(iOS 26.0, *) {
-            Capsule()
-                .fill(.clear)
-                .glassEffect(
-                    .regular.tint(
-                        isSelected
-                        ? CozyTheme.warmAccent.opacity(0.10)
-                        : Color.white.opacity(0.015)
-                    ),
-                    in: Capsule()
-                )
-        } else {
-            Capsule()
-                .fill(.ultraThinMaterial)
-        }
-    }
-    
-    @ViewBuilder
-    private func categoryPillContent(
-        title: String,
-        isSelected: Bool
-    ) -> some View {
-        VStack(spacing: 8) {
-            Text(title)
-                .font(
-                    .system(
-                        size: 17,
-                        weight: isSelected ? .semibold : .medium
-                    )
-                )
-                .foregroundStyle(
-                    isSelected
-                    ? CozyTheme.warmAccent
-                    : CozyTheme.textSecondary
-                )
 
+        @ViewBuilder
+        private func categoryPillBackground(
+            isSelected: Bool
+        ) -> some View {
             Capsule()
                 .fill(
                     isSelected
-                    ? CozyTheme.warmAccent
-                    : .clear
-                )
-                .frame(
-                    width: isSelected ? 25 : 0,
-                    height: 2.5
+                        ? CozyTheme.warmAccent.opacity(0.15)
+                        : CozyTheme.surface.opacity(0.72)
                 )
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 11)
-        .frame(minHeight: 50)
-        .contentShape(Rectangle())
-        .animation(
-            .easeInOut(duration: 0.22),
-            value: isSelected
-        )
-    }
-    
+
+            @ViewBuilder
+            private func categoryPillContent(
+                title: String,
+                isSelected: Bool
+            ) -> some View {
+                VStack(spacing: 7) {
+                    Text(title)
+                        .font(
+                            .system(
+                                size: 17,
+                                weight: isSelected ? .semibold : .medium
+                            )
+                        )
+                        .foregroundStyle(
+                            isSelected
+                            ? CozyTheme.warmAccent
+                            : CozyTheme.textSecondary
+                        )
+
+                    Capsule()
+                        .fill(
+                            isSelected
+                            ? CozyTheme.warmAccent
+                            : .clear
+                        )
+                        .frame(
+                            width: isSelected ? 34 : 0,
+                            height: 3
+                        )
+                        .shadow(
+                            color: CozyTheme.warmAccent.opacity(
+                                isSelected ? 0.35 : 0
+                            ),
+                            radius: 5
+                        )
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .frame(minHeight: 50)
+                .background {
+                    categoryPillBackground(isSelected: isSelected)
+                }
+                .overlay {
+                    if isSelected {
+                        Capsule()
+                            .strokeBorder(
+                                CozyTheme.warmAccent.opacity(0.28),
+                                lineWidth: 0.8
+                            )
+                    }
+                }
+                .contentShape(Rectangle())
+                .animation(
+                    .easeInOut(duration: 0.25),
+                    value: isSelected
+                )
+            }
+
     // MARK: - Feed
     
     @ViewBuilder
