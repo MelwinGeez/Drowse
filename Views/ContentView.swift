@@ -91,6 +91,14 @@ struct ContentView: View {
                         width: geometry.size.width,
                         height: geometry.size.height
                     )
+                    .transition(
+                        .asymmetric(
+                            insertion: .scale(scale: 0.94).combined(with: .opacity),
+                            removal: .move(edge: .bottom)
+                                .combined(with: .scale(scale: 0.88))
+                                .combined(with: .opacity)
+                        )
+                    )
                 }
                 .zIndex(5)
             }

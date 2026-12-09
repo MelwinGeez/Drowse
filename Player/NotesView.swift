@@ -88,7 +88,7 @@ struct NotesView: View {
 
                         Menu {
                             Button(
-                                "Delete comment",
+                                "Delete note",
                                 role: .destructive
                             ) {
                                 deleteComment(comment)

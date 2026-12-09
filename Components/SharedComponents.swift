@@ -10,8 +10,11 @@ struct BottomNavigationBar: View {
 
     @State private var isMagnifying = false
     @State private var magnifiedTab: AppTab?
-    @State private var dragX: CGFloat = 0
-    @State private var dragStartX: CGFloat = 0
+    @State private var dragLocation: CGPoint?
+
+    private let lensWidth: CGFloat = 88
+    private let lensZoom: CGFloat = 1.35
+    private let barHeight: CGFloat = 56
 
     var body: some View {
         GeometryReader { geometry in
@@ -19,6 +22,7 @@ struct BottomNavigationBar: View {
             let tabWidth = barWidth / CGFloat(AppTab.allCases.count)
 
             ZStack {
+                // The normal navigation buttons.
                 HStack(spacing: 0) {
                     ForEach(AppTab.allCases) { tab in
                         Button {
@@ -26,104 +30,35 @@ struct BottomNavigationBar: View {
                                 onSelect(tab)
                             }
                         } label: {
-                            VStack(spacing: 3) {
-                                Image(systemName: tab.icon)
-                                    .font(.system(size: 18, weight: .medium))
-
-                                Text(tab.rawValue)
-                                    .font(.system(size: 9, weight: .semibold))
-
-                                Capsule()
-                                    .fill(
-                                        selectedTab == tab
-                                            ? CozyTheme.warmAccent
-                                            : .clear
-                                    )
-                                    .frame(width: 17, height: 2)
-                            }
-                            .foregroundStyle(
-                                selectedTab == tab || magnifiedTab == tab
-                                    ? CozyTheme.warmAccent
-                                    : CozyTheme.textPrimary
-                            )
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 48)
-                            .contentShape(Rectangle())
+                            tabContent(tab, isMagnified: false)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: barHeight)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .disabled(isMagnifying)
                     }
                 }
 
-                // The glass stretches behind the finger while dragging.
-                if isMagnifying {
-                    let bubbleWidth = max(
-                        66,
-                        abs(dragX - dragStartX) + 66
+                // A moving lens that magnifies the content underneath it.
+                if let point = dragLocation, isMagnifying {
+                    magnifierLens(
+                        barWidth: barWidth,
+                        tabWidth: tabWidth,
+                        point: point
                     )
-
-                    if #available(iOS 26.0, *) {
-                        Capsule()
-                            .fill(CozyTheme.background.opacity(0.35))
-                            .frame(width: bubbleWidth, height: 56)
-                            .glassEffect(
-                                .regular.tint(
-                                    CozyTheme.warmAccent.opacity(0.32)
-                                ),
-                                in: Capsule()
-                            )
-                            .overlay {
-                                Capsule()
-                                    .strokeBorder(
-                                        CozyTheme.warmAccent.opacity(0.4),
-                                        lineWidth: 0.8
-                                    )
-                            }
-                            .overlay(alignment: .trailing) {
-                                if let magnifiedTab {
-                                    Image(systemName: magnifiedTab.icon)
-                                        .font(
-                                            .system(
-                                                size: 25,
-                                                weight: .semibold
-                                            )
-                                        )
-                                        .foregroundStyle(CozyTheme.warmAccent)
-                                        .padding(.trailing, 17)
-                                }
-                            }
-                            .shadow(
-                                color: .black.opacity(0.25),
-                                radius: 12,
-                                y: 5
-                            )
-                            .position(
-                                x: max(
-                                    bubbleWidth / 2,
-                                    min(
-                                        barWidth - bubbleWidth / 2,
-                                        dragX - bubbleWidth / 2
-                                    )
-                                ),
-                                y: geometry.size.height / 2
-                            )
-                            .allowsHitTesting(false)
-                            .transition(
-                                .scale(scale: 0.8)
-                                .combined(with: .opacity)
-                            )
-                            .animation(
-                                .interactiveSpring(
-                                    response: 0.22,
-                                    dampingFraction: 0.75
-                                ),
-                                value: dragX
-                            )
-                    } else {
-                        // Fallback on earlier versions
-                    }
+                    .position(
+                        x: min(
+                            max(point.x, lensWidth / 2),
+                            barWidth - lensWidth / 2
+                        ),
+                        y: barHeight / 2
+                    )
+                    .allowsHitTesting(false)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
             }
-            .frame(width: barWidth, height: geometry.size.height)
+            .frame(width: barWidth, height: barHeight)
             .background {
                 if #available(iOS 26.0, *) {
                     Capsule()
@@ -135,7 +70,8 @@ struct BottomNavigationBar: View {
                             in: Capsule()
                         )
                 } else {
-                    // Fallback on earlier versions
+                    Capsule()
+                        .fill(.ultraThinMaterial)
                 }
             }
             .overlay {
@@ -146,18 +82,102 @@ struct BottomNavigationBar: View {
                     )
             }
             .clipShape(Capsule())
-            .highPriorityGesture(
+            .contentShape(Capsule())
+            .simultaneousGesture(
                 scrubGesture(
                     totalWidth: barWidth,
                     tabWidth: tabWidth
                 )
             )
         }
-        .frame(height: 56)
+        .frame(height: barHeight)
         .padding(.horizontal, 22)
         .padding(.top, 4)
         .padding(.bottom, 5)
     }
+
+    // MARK: - Tab appearance
+
+    private func tabContent(
+        _ tab: AppTab,
+        isMagnified: Bool
+    ) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: tab.icon)
+                .font(
+                    .system(
+                        size: isMagnified ? 23 : 18,
+                        weight: .medium
+                    )
+                )
+
+            Text(tab.rawValue)
+                .font(
+                    .system(
+                        size: isMagnified ? 11 : 9,
+                        weight: .semibold
+                    )
+                )
+
+            Capsule()
+                .fill(
+                    selectedTab == tab
+                        ? CozyTheme.warmAccent
+                        : .clear
+                )
+                .frame(width: 17, height: 2)
+        }
+        .foregroundStyle(
+            selectedTab == tab || magnifiedTab == tab
+                ? CozyTheme.warmAccent
+                : CozyTheme.textPrimary
+        )
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Magnifier
+
+    private func magnifierLens(
+        barWidth: CGFloat,
+        tabWidth: CGFloat,
+        point: CGPoint
+    ) -> some View {
+        ZStack {
+            // Enlarged copy of the navigation content.
+            HStack(spacing: 0) {
+                ForEach(AppTab.allCases) { tab in
+                    tabContent(tab, isMagnified: true)
+                        .frame(width: tabWidth, height: barHeight)
+                }
+            }
+            .frame(width: barWidth, height: barHeight)
+            .scaleEffect(lensZoom)
+            .offset(
+                x: (barWidth / 2 - point.x) * lensZoom
+            )
+            .frame(width: lensWidth, height: barHeight)
+            .clipped()
+
+            // Subtle glass finish, not another navigation bar.
+            Capsule()
+                .fill(.ultraThinMaterial.opacity(0.16))
+
+            Capsule()
+                .strokeBorder(
+                    CozyTheme.warmAccent.opacity(0.65),
+                    lineWidth: 1.2
+                )
+        }
+        .frame(width: lensWidth, height: barHeight)
+        .clipShape(Capsule())
+        .shadow(
+            color: .black.opacity(0.25),
+            radius: 10,
+            y: 4
+        )
+    }
+
+    // MARK: - Gesture
 
     private func scrubGesture(
         totalWidth: CGFloat,
@@ -172,34 +192,31 @@ struct BottomNavigationBar: View {
                     return
                 }
 
-                let location = min(
-                    max(drag.location.x, 0),
-                    totalWidth
+                let location = CGPoint(
+                    x: min(max(drag.location.x, 0), totalWidth),
+                    y: drag.location.y
                 )
 
-                if !isMagnifying {
-                    dragStartX = location
-                }
+                let index = min(
+                    AppTab.allCases.count - 1,
+                    max(0, Int(location.x / tabWidth))
+                )
 
-                withAnimation(
-                    .interactiveSpring(
-                        response: 0.22,
-                        dampingFraction: 0.75
-                    )
-                ) {
+                // Update directly so the lens stays under the finger.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+
+                withTransaction(transaction) {
                     isMagnifying = true
-                    dragX = location
-
-                    let index = min(
-                        AppTab.allCases.count - 1,
-                        max(0, Int(location / tabWidth))
-                    )
-
+                    dragLocation = location
                     magnifiedTab = AppTab.allCases[index]
                 }
             }
             .onEnded { value in
-                guard case .second(true, let drag?) = value else {
+                guard
+                    case .second(true, let drag?) = value,
+                    isMagnifying
+                else {
                     resetMagnifier()
                     return
                 }
@@ -226,7 +243,6 @@ struct BottomNavigationBar: View {
     private func resetMagnifier() {
         isMagnifying = false
         magnifiedTab = nil
-        dragX = 0
-        dragStartX = 0
+        dragLocation = nil
     }
 }

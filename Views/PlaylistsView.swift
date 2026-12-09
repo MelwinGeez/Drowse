@@ -10,9 +10,56 @@ struct PlaylistsView: View {
     @State private var showingCreatePlaylist = false
 
     private var hasAnyPlaylists: Bool {
-        store.hasWatchLaterPlaylist || !store.playlists.isEmpty
+        store.hasWatchLaterPlaylist
+            || !store.playlists.isEmpty
+            || !store.likedVideos.isEmpty
     }
 
+    // MARK: - Liked videos detail
+
+    private struct LikedVideosDetailView: View {
+        @ObservedObject var store: DrowseStore
+
+        var body: some View {
+            List {
+                ForEach(store.likedVideos) { video in
+                    HStack(spacing: 12) {
+                        Button {
+                            store.openVideo(video)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(video.title)
+                                    .foregroundStyle(CozyTheme.textPrimary)
+                                    .lineLimit(2)
+
+                                Text(video.channel)
+                                    .font(.caption)
+                                    .foregroundStyle(CozyTheme.textSecondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        Spacer()
+
+                        Button {
+                            store.toggleLike(video)
+                        } label: {
+                            Image(systemName: "hand.thumbsup.fill")
+                                .foregroundStyle(CozyTheme.warmAccent)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove from Liked videos")
+                    }
+                    .listRowBackground(CozyTheme.surface)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(CozyTheme.background)
+            .navigationTitle("Liked videos")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+    
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -62,6 +109,18 @@ struct PlaylistsView: View {
 
     private var playlistList: some View {
         VStack(spacing: 12) {
+            if !store.likedVideos.isEmpty {
+                NavigationLink {
+                    LikedVideosDetailView(store: store)
+                } label: {
+                    playlistRow(
+                        title: "Liked videos",
+                        subtitle: "\(store.likedVideos.count) videos",
+                        symbol: "hand.thumbsup.fill"
+                    )
+                }
+                .buttonStyle(.plain)
+            }
             if store.hasWatchLaterPlaylist {
                 NavigationLink {
                     WatchLaterDetailView(store: store)

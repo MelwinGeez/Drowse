@@ -1,8 +1,8 @@
 {
   "default-configuration": "Release",
   "configurations": [
-    "Debug",
-    "Release",
+    { "name": "Debug", "file": { "anchor": "Drowse", "relative-path": "Secrets.xcconfig" } },
+    { "name": "Release", "file": { "anchor": "Drowse", "relative-path": "Secrets.xcconfig" } },
   ],
   "localizations": {
     "development": "en",
@@ -98,6 +98,10 @@
       "id": "000000000000000100000000",
       "product": "Products/Drowse.app",
       "product-type": "application",
+      "specialized-configurations": [
+        { "name": "Debug", "file": { "anchor": "Drowse", "relative-path": "Secrets.xcconfig" } },
+        { "name": "Release", "file": { "anchor": "Drowse", "relative-path": "Secrets.xcconfig" } },
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
@@ -138,6 +142,7 @@
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
         "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
         "SUPPORTS_MACCATALYST": "NO",
+        "SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD": "NO",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",

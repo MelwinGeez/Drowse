@@ -343,7 +343,11 @@ struct MiniPlayerView: View {
                 )
 
                 Button {
-                    store.closeVideo()
+                    withAnimation(
+                        .spring(response: 0.38, dampingFraction: 0.86)
+                    ) {
+                        store.closeVideo()
+                    }
                 } label: {
                     Image(systemName: "xmark")
                         .font(
