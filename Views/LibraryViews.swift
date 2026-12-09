@@ -4,6 +4,8 @@
 
 import SwiftUI
 
+@State private var showingHistoryRemovalConfirmation = false
+
 // MARK: - History
 
 struct HistoryView: View {
@@ -294,15 +296,8 @@ private struct LibraryVideoRow: View {
             }
             
             if showsHistoryRemoval {
-                Menu {
-                    Button(role: .destructive) {
-                        store.removeFromHistory(video)
-                    } label: {
-                        Label(
-                            "Remove from history",
-                            systemImage: "trash"
-                        )
-                    }
+                Button {
+                    showingHistoryRemovalConfirmation = true
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 18, weight: .semibold))
@@ -310,7 +305,25 @@ private struct LibraryVideoRow: View {
                         .frame(width: 34, height: 38)
                         .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("History options")
+                .confirmationDialog(
+                    "History options",
+                    isPresented: $showingHistoryRemovalConfirmation,
+                    titleVisibility: .hidden
+                ) {
+                    Button(
+                        "Remove from history",
+                        role: .destructive
+                    ) {
+                        store.removeFromHistory(video)
+                    }
+
+                    Button("Cancel", role: .cancel) {}
+                }
+                .presentationBackground(
+                    CozyTheme.elevatedSurface.opacity(0.98)
+                )
             }
         }
         .padding(10)

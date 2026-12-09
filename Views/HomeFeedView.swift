@@ -187,7 +187,7 @@ struct HomeFeedView: View {
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0.0),
-                    .init(color: .black, location: 0.12),
+                    .init(color: .black, location: 0.07),
                     .init(color: .black, location: 0.88),
                     .init(color: .clear, location: 1.0)
                 ],

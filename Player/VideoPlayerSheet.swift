@@ -13,6 +13,12 @@ struct VideoPlayerSheet: View {
     @State private var showingReportAlert = false
     @State private var isDescriptionExpanded = false
     
+    private var descriptionText: String {
+        video.description.isEmpty
+            ? "No description available."
+            : video.description
+    }
+    
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -31,6 +37,7 @@ struct VideoPlayerSheet: View {
                 }
                 .padding(.bottom, 35)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(CozyTheme.background)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 BottomNavigationBar(
@@ -318,16 +325,23 @@ struct VideoPlayerSheet: View {
                 )
             }
             
-            Text(
-                video.description.isEmpty
-                ? "No description available."
-                : video.description
-            )
-            .font(.subheadline)
-            .foregroundStyle(CozyTheme.textSecondary)
-            .lineSpacing(4)
-            .lineLimit(isDescriptionExpanded ? nil : 4)
-            .fixedSize(horizontal: false, vertical: true)
+            if isDescriptionExpanded {
+                Text(descriptionText)
+                    .font(.subheadline)
+                    .foregroundStyle(CozyTheme.textSecondary)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(
+                        .opacity.combined(with: .move(edge: .top))
+                    )
+            } else {
+                Text(descriptionText)
+                    .font(.subheadline)
+                    .foregroundStyle(CozyTheme.textSecondary)
+                    .lineSpacing(4)
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(15)
         .background(CozyTheme.surface)

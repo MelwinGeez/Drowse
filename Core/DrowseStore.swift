@@ -920,21 +920,6 @@ final class DrowseStore: ObservableObject {
     }
 
     var savedVideos: [SleepVideo] {
-        var likedVideos: [SleepVideo] {
-            let allVideos = historyVideos
-                + categoryCache.values.flatMap { $0 }
-                + (activeVideo.map { [$0] } ?? [])
-
-            var uniqueVideos: [String: SleepVideo] = [:]
-
-            for video in allVideos {
-                uniqueVideos[video.youtubeID] = video
-            }
-
-            return likedVideoIDs.compactMap {
-                uniqueVideos[$0]
-            }
-        }
         let allVideos = historyVideos
             + categoryCache.values.flatMap { $0 }
 

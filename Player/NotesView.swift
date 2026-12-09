@@ -7,6 +7,7 @@ import SwiftUI
 struct NotesView: View {
     let video: SleepVideo
 
+    @FocusState private var isNoteFieldFocused: Bool
     @State private var comments: [VideoComment] = []
     @State private var newComment = ""
 
@@ -39,6 +40,16 @@ struct NotesView: View {
                 for: video.youtubeID
             )
         }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+
+                Button("Done") {
+                    isNoteFieldFocused = false
+                }
+                .foregroundStyle(CozyTheme.warmAccent)
+            }
+        }
     }
 
     private var commentEditor: some View {
@@ -50,6 +61,7 @@ struct NotesView: View {
             )
             .lineLimit(2...5)
             .padding(12)
+            .focused($isNoteFieldFocused)
             .background(CozyTheme.elevatedSurface)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .foregroundStyle(CozyTheme.textPrimary)

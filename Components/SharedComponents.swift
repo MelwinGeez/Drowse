@@ -11,11 +11,12 @@ struct BottomNavigationBar: View {
     @State private var isMagnifying = false
     @State private var magnifiedTab: AppTab?
     @State private var dragLocation: CGPoint?
+    @State private var hoveredIconTab: AppTab?
 
     private let lensWidth: CGFloat = 88
-    private let lensZoom: CGFloat = 1.35
+    private let lensZoom: CGFloat = 1.2
     private let barHeight: CGFloat = 56
-
+    
     var body: some View {
         GeometryReader { geometry in
             let barWidth = geometry.size.width
@@ -30,7 +31,11 @@ struct BottomNavigationBar: View {
                                 onSelect(tab)
                             }
                         } label: {
-                            tabContent(tab, isMagnified: false)
+                            tabContent(
+                                tab,
+                                isMagnified: false,
+                                hideOriginalIcon: hoveredIconTab == tab
+                            )
                                 .frame(maxWidth: .infinity)
                                 .frame(height: barHeight)
                                 .contentShape(Rectangle())
@@ -100,21 +105,28 @@ struct BottomNavigationBar: View {
 
     private func tabContent(
         _ tab: AppTab,
-        isMagnified: Bool
+        isMagnified: Bool,
+        hideOriginalIcon: Bool = false
     ) -> some View {
         VStack(spacing: 3) {
             Image(systemName: tab.icon)
                 .font(
                     .system(
-                        size: isMagnified ? 23 : 18,
+                        size: isMagnified ? 20 : 18,
                         weight: .medium
                     )
+                )
+                .opacity(hideOriginalIcon ? 0 : 1)
+                .blur(radius: hideOriginalIcon ? 7 : 0)
+                .animation(
+                    .easeInOut(duration: 0.18),
+                    value: hideOriginalIcon
                 )
 
             Text(tab.rawValue)
                 .font(
                     .system(
-                        size: isMagnified ? 11 : 9,
+                        size: isMagnified ? 10 : 9,
                         weight: .semibold
                     )
                 )
@@ -134,7 +146,7 @@ struct BottomNavigationBar: View {
         )
         .frame(maxWidth: .infinity)
     }
-
+    
     // MARK: - Magnifier
 
     private func magnifierLens(
@@ -146,7 +158,11 @@ struct BottomNavigationBar: View {
             // Enlarged copy of the navigation content.
             HStack(spacing: 0) {
                 ForEach(AppTab.allCases) { tab in
-                    tabContent(tab, isMagnified: true)
+                    tabContent(
+                        tab,
+                        isMagnified: true,
+                        hideOriginalIcon: false
+                    )
                         .frame(width: tabWidth, height: barHeight)
                 }
             }
@@ -183,7 +199,7 @@ struct BottomNavigationBar: View {
         totalWidth: CGFloat,
         tabWidth: CGFloat
     ) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.45)
+        LongPressGesture(minimumDuration: 0.225)
             .sequenced(
                 before: DragGesture(minimumDistance: 0)
             )
@@ -210,6 +226,9 @@ struct BottomNavigationBar: View {
                     isMagnifying = true
                     dragLocation = location
                     magnifiedTab = AppTab.allCases[index]
+                }
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    hoveredIconTab = AppTab.allCases[index]
                 }
             }
             .onEnded { value in
@@ -244,5 +263,9 @@ struct BottomNavigationBar: View {
         isMagnifying = false
         magnifiedTab = nil
         dragLocation = nil
+
+        withAnimation(.easeInOut(duration: 0.18)) {
+            hoveredIconTab = nil
+        }
     }
 }
