@@ -281,40 +281,66 @@ struct MiniPlayerView: View {
             // Control strip directly underneath the video.
             HStack(spacing: isCompact ? 5 : 9) {
 
-                Image(systemName: "line.3.horizontal")
-                    .font(
-                        .system(
-                            size: isCompact ? 15 : 12,
-                            weight: .semibold
-                        )
-                    )
-                    .foregroundStyle(CozyTheme.textSecondary)
-                    .frame(
-                        width: isCompact ? 25 : 38,
-                        height: controlHeight
-                    )
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(video.title)
+                HStack(spacing: isCompact ? 5 : 9) {
+                    Image(systemName: "line.3.horizontal")
                         .font(
                             .system(
-                                size: isCompact ? 13 : 12,
+                                size: isCompact ? 15 : 12,
                                 weight: .semibold
                             )
                         )
-                        .foregroundStyle(CozyTheme.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(CozyTheme.textSecondary)
+                        .frame(
+                            width: isCompact ? 25 : 38,
+                            height: controlHeight
+                        )
+                        .accessibilityHidden(true)
 
-                    if !isCompact {
-                        Text(video.channel)
-                            .font(.system(size: 10))
-                            .foregroundStyle(CozyTheme.textSecondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(video.title)
+                            .font(
+                                .system(
+                                    size: isCompact ? 13 : 12,
+                                    weight: .semibold
+                                )
+                            )
+                            .foregroundStyle(CozyTheme.textPrimary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+
+                        if !isCompact {
+                            Text(video.channel)
+                                .font(.system(size: 10))
+                                .foregroundStyle(CozyTheme.textSecondary)
+                                .lineLimit(1)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .gesture(
+                    TapGesture(count: 2)
+                        .exclusively(before: TapGesture(count: 1))
+                        .onEnded { result in
+                            switch result {
+                            case .first:
+                                toggleCompactMode(in: canvasSize)
+
+                            case .second:
+                                withAnimation(
+                                    .spring(
+                                        response: 0.48,
+                                        dampingFraction: 0.88
+                                    )
+                                ) {
+                                    store.expandPlayer()
+                                }
+                            }
+                        }
+                )
+                .accessibilityHint(
+                    "Tap to open the full player. Double-tap to resize."
+                )
 
                 Button {
                     store.closeVideo()
@@ -338,6 +364,7 @@ struct MiniPlayerView: View {
             }
             .padding(.horizontal, isCompact ? 7 : 9)
             .frame(height: controlHeight)
+
             .background {
                 LinearGradient(
                     colors: [

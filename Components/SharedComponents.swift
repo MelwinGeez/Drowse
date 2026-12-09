@@ -8,6 +8,8 @@ struct BottomNavigationBar: View {
     let selectedTab: AppTab
     let onSelect: (AppTab) -> Void
 
+    @State private var magnifiedTab: AppTab?
+
     var body: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases) { tab in
@@ -39,6 +41,31 @@ struct BottomNavigationBar: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 48)
                     .contentShape(Rectangle())
+                    .overlay(alignment: .top) {
+                        if magnifiedTab == tab {
+                            magnifierBubble(for: tab)
+                                .offset(y: -43)
+                                .transition(
+                                    .scale(scale: 0.65)
+                                    .combined(with: .opacity)
+                                )
+                                .zIndex(5)
+                        }
+                    }
+                    .onLongPressGesture(
+                        minimumDuration: 0.35,
+                        pressing: { pressing in
+                            withAnimation(
+                                .spring(
+                                    response: 0.28,
+                                    dampingFraction: 0.72
+                                )
+                            ) {
+                                magnifiedTab = pressing ? tab : nil
+                            }
+                        },
+                        perform: {}
+                    )
                 }
                 .buttonStyle(.plain)
             }
@@ -71,5 +98,35 @@ struct BottomNavigationBar: View {
         .padding(.horizontal, 22)
         .padding(.top, 4)
         .padding(.bottom, 5)
+    }
+
+    private func magnifierBubble(for tab: AppTab) -> some View {
+        Image(systemName: tab.icon)
+            .font(.system(size: 27, weight: .semibold))
+            .foregroundStyle(CozyTheme.warmAccent)
+            .frame(width: 62, height: 62)
+            .background {
+                if #available(iOS 26.0, *) {
+                    Circle()
+                        .fill(CozyTheme.background.opacity(0.35))
+                        .glassEffect(
+                            .regular.tint(
+                                CozyTheme.warmAccent.opacity(0.3)
+                            ),
+                            in: Circle()
+                        )
+                } else {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                }
+            }
+            .overlay {
+                Circle()
+                    .strokeBorder(
+                        CozyTheme.warmAccent.opacity(0.4),
+                        lineWidth: 1
+                    )
+            }
+            .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
     }
 }

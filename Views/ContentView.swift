@@ -76,7 +76,6 @@ struct ContentView: View {
         }
         
         .safeAreaInset(edge: .bottom, spacing: 0) {
-
             BottomNavigationBar(
                 selectedTab: store.selectedTab,
                 onSelect: { tab in
@@ -87,17 +86,7 @@ struct ContentView: View {
                     }
                 }
             )
-            .offset(
-                y: isBottomNavigationVisible ? 0 : 360
-            )
-            .opacity(isBottomNavigationVisible ? 1 : 0)
-            .allowsHitTesting(isBottomNavigationVisible)
-            .accessibilityHidden(!isBottomNavigationVisible)
             .zIndex(1)
-            .animation(
-                .easeInOut(duration: navigationAnimationDuration),
-                value: isBottomNavigationVisible
-            )
         }
 
         .onChange(of: store.selectedTab) { _, _ in

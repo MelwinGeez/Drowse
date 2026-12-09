@@ -9,7 +9,6 @@ import Combine
 @MainActor
 final class DrowseStore: ObservableObject {
 
-
     // MARK: - Navigation
 
     @Published var selectedTab: AppTab = .home
@@ -364,7 +363,8 @@ final class DrowseStore: ObservableObject {
             if homeVideos.isEmpty {
                 feedStatusNote = error.localizedDescription
             } else {
-                feedStatusNote = "Showing saved results. Could not refresh."
+                feedStatusNote =
+                    "Showing saved results. Refresh failed: \(error.localizedDescription)"
             }
         }
     }

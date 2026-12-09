@@ -10,7 +10,6 @@ struct VideoPlayerSheet: View {
     @ObservedObject var store: DrowseStore
 
     @State private var showingSettings = false
-    @State private var showingNotes = false
     @State private var showingReportAlert = false
 
     var body: some View {
@@ -26,10 +25,21 @@ struct VideoPlayerSheet: View {
                     channelSection
 
                     descriptionSection
+                    
+                    NotesView(video: video)
                 }
                 .padding(.bottom, 35)
             }
             .background(CozyTheme.background)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                BottomNavigationBar(
+                    selectedTab: store.selectedTab,
+                    onSelect: { tab in
+                        store.selectedTab = tab
+                        store.collapsePlayer()
+                    }
+                )
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -62,11 +72,6 @@ struct VideoPlayerSheet: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showingSettings) {
             VideoSettingsSheet(store: store)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showingNotes) {
-            NotesView(video: video)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
@@ -149,9 +154,7 @@ struct VideoPlayerSheet: View {
                 symbol: "note.text",
                 title: "Notes",
                 selected: false
-            ) {
-                showingNotes = true
-            }
+            ) {}
 
             if let shareURL = URL(
                 string: "https://www.youtube.com/watch?v=\(video.youtubeID)"
@@ -208,9 +211,28 @@ struct VideoPlayerSheet: View {
 
     private var channelSection: some View {
         HStack(spacing: 12) {
-            Image(systemName: "person.crop.circle.fill")
-                .font(.system(size: 36))
-                .foregroundStyle(CozyTheme.secondaryAccent)
+            AsyncImage(url: video.channelThumbnailURL) { image in
+                image
+                    .resizable()
+                    .scaledToFill()
+            } placeholder: {
+                Circle()
+                    .fill(CozyTheme.elevatedSurface)
+                    .overlay {
+                        Text(String(video.channel.prefix(1)).uppercased())
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(CozyTheme.textPrimary)
+                    }
+            }
+            .frame(width: 42, height: 42)
+            .clipShape(Circle())
+            .overlay {
+                Circle()
+                    .strokeBorder(
+                        Color.white.opacity(0.13),
+                        lineWidth: 0.8
+                    )
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(video.channel)

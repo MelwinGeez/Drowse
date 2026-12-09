@@ -7,78 +7,57 @@ import SwiftUI
 struct NotesView: View {
     let video: SleepVideo
 
-    @Environment(\.dismiss) private var dismiss
-    @State private var notes: [VideoComment] = []
-    @State private var newNote = ""
+    @State private var comments: [VideoComment] = []
+    @State private var newComment = ""
+
+    private var canPost: Bool {
+        !newComment.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        ).isEmpty
+    }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                videoHeader
-
-                Divider()
-                    .overlay(CozyTheme.border)
-
-                noteEditor
-
-                if notes.isEmpty {
-                    emptyState
-                } else {
-                    notesList
-                }
-            }
-            .background(CozyTheme.background)
-            .navigationTitle("My Notes")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                    .foregroundStyle(CozyTheme.warmAccent)
-                }
-            }
-            .onAppear {
-                notes = VideoNotesPersistence.load(
-                    for: video.youtubeID
-                )
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-
-    private var videoHeader: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(video.title)
-                .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: 17) {
+            Text("Comments")
+                .font(.headline)
                 .foregroundStyle(CozyTheme.textPrimary)
-                .lineLimit(2)
 
-            Text(video.channel)
-                .font(.caption)
-                .foregroundStyle(CozyTheme.textSecondary)
+            commentEditor
+
+            if comments.isEmpty {
+                emptyState
+            } else {
+                commentsList
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        .padding(15)
+        .background(CozyTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 15))
+        .padding(.horizontal, 18)
+        .onAppear {
+            comments = VideoNotesPersistence.load(
+                for: video.youtubeID
+            )
+        }
     }
 
-    private var noteEditor: some View {
+    private var commentEditor: some View {
         VStack(alignment: .trailing, spacing: 10) {
             TextField(
-                "Write something to remember...",
-                text: $newNote,
+                "Write a comment...",
+                text: $newComment,
                 axis: .vertical
             )
-            .lineLimit(3...6)
+            .lineLimit(2...5)
             .padding(12)
             .background(CozyTheme.elevatedSurface)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .foregroundStyle(CozyTheme.textPrimary)
 
             Button {
-                addNote()
+                addComment()
             } label: {
-                Label("Save note", systemImage: "square.and.arrow.down")
+                Label("Post comment", systemImage: "paperplane.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(CozyTheme.background)
                     .padding(.horizontal, 15)
@@ -86,81 +65,73 @@ struct NotesView: View {
                     .background(CozyTheme.warmAccent)
                     .clipShape(Capsule())
             }
-            .disabled(newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(
-                newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? 0.5 : 1
-            )
+            .buttonStyle(.plain)
+            .disabled(!canPost)
+            .opacity(canPost ? 1 : 0.5)
         }
-        .padding(16)
     }
 
-    private var notesList: some View {
-        ScrollView {
-            LazyVStack(spacing: 12) {
-                ForEach(notes) { note in
-                    VStack(alignment: .leading, spacing: 9) {
-                        HStack {
-                            Text(note.author)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(CozyTheme.warmAccent)
+    private var commentsList: some View {
+        VStack(spacing: 13) {
+            ForEach(comments) { comment in
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack {
+                        Text(comment.author)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(CozyTheme.warmAccent)
 
-                            Spacer()
+                        Spacer()
 
-                            Text(note.timeAgo)
-                                .font(.caption2)
-                                .foregroundStyle(CozyTheme.textSecondary)
+                        Text(comment.timeAgo)
+                            .font(.caption2)
+                            .foregroundStyle(CozyTheme.textSecondary)
 
-                            Menu {
-                                Button(
-                                    "Delete note",
-                                    role: .destructive
-                                ) {
-                                    deleteNote(note)
-                                }
-                            } label: {
-                                Image(systemName: "ellipsis")
-                                    .foregroundStyle(CozyTheme.textSecondary)
+                        Menu {
+                            Button(
+                                "Delete comment",
+                                role: .destructive
+                            ) {
+                                deleteComment(comment)
                             }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .foregroundStyle(CozyTheme.textSecondary)
                         }
-
-                        Text(note.text)
-                            .font(.subheadline)
-                            .foregroundStyle(CozyTheme.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(14)
-                    .background(CozyTheme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 13))
+
+                    Text(comment.text)
+                        .font(.subheadline)
+                        .foregroundStyle(CozyTheme.textPrimary)
+                        .frame(
+                            maxWidth: .infinity,
+                            alignment: .leading
+                        )
                 }
+                .padding(12)
+                .background(CozyTheme.elevatedSurface.opacity(0.65))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-            .padding(16)
         }
     }
 
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "note.text")
-                .font(.system(size: 35))
-                .foregroundStyle(CozyTheme.warmAccent)
-
-            Text("No notes yet")
-                .font(.headline)
+        VStack(spacing: 7) {
+            Text("No comments yet")
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(CozyTheme.textPrimary)
 
-            Text("Keep track of timestamps, thoughts or things you want to remember.")
-                .font(.subheadline)
+            Text("Be the first to leave a thought.")
+                .font(.caption)
                 .foregroundStyle(CozyTheme.textSecondary)
-                .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(25)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 15)
     }
 
     // MARK: - Actions
 
-    private func addNote() {
-        let cleanedText = newNote.trimmingCharacters(
+    private func addComment() {
+        let cleanedText = newComment.trimmingCharacters(
             in: .whitespacesAndNewlines
         )
 
@@ -168,7 +139,7 @@ struct NotesView: View {
             return
         }
 
-        let note = VideoComment(
+        let comment = VideoComment(
             author: "You",
             timeAgo: Date.now.formatted(
                 date: .abbreviated,
@@ -177,23 +148,23 @@ struct NotesView: View {
             text: cleanedText
         )
 
-        notes.insert(note, at: 0)
+        comments.insert(comment, at: 0)
 
         VideoNotesPersistence.save(
-            notes,
+            comments,
             for: video.youtubeID
         )
 
-        newNote = ""
+        newComment = ""
     }
 
-    private func deleteNote(_ note: VideoComment) {
-        notes.removeAll {
-            $0.id == note.id
+    private func deleteComment(_ comment: VideoComment) {
+        comments.removeAll {
+            $0.id == comment.id
         }
 
         VideoNotesPersistence.save(
-            notes,
+            comments,
             for: video.youtubeID
         )
     }
