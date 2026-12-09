@@ -397,31 +397,6 @@ struct MiniPlayerView: View {
                     topTrailingRadius: 0
                 )
             )
-
-            // Single tap expands. Double tap changes size.
-            .gesture(
-                TapGesture(count: 2)
-                    .exclusively(before: TapGesture(count: 1))
-                    .onEnded { result in
-                        switch result {
-                        case .first:
-                            toggleCompactMode(in: canvasSize)
-
-                        case .second:
-                            withAnimation(
-                                .spring(
-                                    response: 0.48,
-                                    dampingFraction: 0.88
-                                )
-                            ) {
-                                store.expandPlayer()
-                            }
-                        }
-                    }
-            )
-            .accessibilityHint(
-                "Tap to open the full player. Double-tap to resize. Drag anywhere to move."
-            )
         }
         .shadow(
             color: .black.opacity(0.28),

@@ -45,6 +45,8 @@ struct HomeFeedView: View {
                         geometry.contentOffset.y
                     } action: { _, offset in
                         let currentOffset = max(0, offset)
+                        let scrollDelta = currentOffset - previousScrollOffset
+
                         let shouldShowCategories = currentOffset > 155
 
                         if shouldShowCategories != showFloatingCategories {
@@ -52,6 +54,17 @@ struct HomeFeedView: View {
                                 showFloatingCategories = shouldShowCategories
                             }
                         }
+
+                        // Hide the navigation bar when scrolling down.
+                        // Bring it back when scrolling up.
+                        if currentOffset < 30 {
+                            isBottomNavigationVisible = true
+                        } else if scrollDelta > 5 {
+                            isBottomNavigationVisible = false
+                        } else if scrollDelta < -5 {
+                            isBottomNavigationVisible = true
+                        }
+
                         previousScrollOffset = currentOffset
                     }
                 }

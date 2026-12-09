@@ -18,7 +18,7 @@ struct NotesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 17) {
-            Text("Comments")
+            Text("Notes")
                 .font(.headline)
                 .foregroundStyle(CozyTheme.textPrimary)
 
@@ -44,7 +44,7 @@ struct NotesView: View {
     private var commentEditor: some View {
         VStack(alignment: .trailing, spacing: 10) {
             TextField(
-                "Write a comment...",
+                "Write a note...",
                 text: $newComment,
                 axis: .vertical
             )
@@ -57,7 +57,7 @@ struct NotesView: View {
             Button {
                 addComment()
             } label: {
-                Label("Post comment", systemImage: "paperplane.fill")
+                Label("Save note", systemImage: "paperplane.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(CozyTheme.background)
                     .padding(.horizontal, 15)
@@ -116,11 +116,11 @@ struct NotesView: View {
 
     private var emptyState: some View {
         VStack(spacing: 7) {
-            Text("No comments yet")
+            Text("No notes yet")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(CozyTheme.textPrimary)
 
-            Text("Be the first to leave a thought.")
+            Text("Leave your first note here.")
                 .font(.caption)
                 .foregroundStyle(CozyTheme.textSecondary)
         }

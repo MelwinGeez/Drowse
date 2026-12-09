@@ -11,6 +11,17 @@ struct ContentView: View {
     @State private var isBottomNavigationVisible = true
 
     private let navigationAnimationDuration: Double = 0.3
+    
+    private struct PageBlurFade: ViewModifier {
+        let blur: CGFloat
+        let opacity: Double
+
+        func body(content: Content) -> some View {
+            content
+                .blur(radius: blur)
+                .opacity(opacity)
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -42,6 +53,18 @@ struct ContentView: View {
                     YouView(store: store)
                 }
             }
+            
+            .id(store.selectedTab)
+            .transition(
+                .modifier(
+                    active: PageBlurFade(blur: 9, opacity: 0),
+                    identity: PageBlurFade(blur: 0, opacity: 1)
+                )
+            )
+            .animation(
+                .easeInOut(duration: 0.32),
+                value: store.selectedTab
+            )
 
             if store.isFadingToBlack || store.isScreenBlackedOut {
                 Color.black
@@ -68,8 +91,6 @@ struct ContentView: View {
                         width: geometry.size.width,
                         height: geometry.size.height
                     )
-                    .opacity(store.selectedTab == .home ? 1 : 0)
-                    .allowsHitTesting(store.selectedTab == .home)
                 }
                 .zIndex(5)
             }
@@ -79,14 +100,21 @@ struct ContentView: View {
             BottomNavigationBar(
                 selectedTab: store.selectedTab,
                 onSelect: { tab in
-                    withAnimation(
-                        .easeInOut(duration: navigationAnimationDuration)
-                    ) {
+                    withAnimation(.easeInOut(duration: 0.32)) {
                         store.selectedTab = tab
+                        store.collapsePlayer()
                     }
                 }
             )
             .zIndex(1)
+            .offset(y: isBottomNavigationVisible ? 0 : 90)
+            .opacity(isBottomNavigationVisible ? 1 : 0)
+            .blur(radius: isBottomNavigationVisible ? 0 : 9)
+            .allowsHitTesting(isBottomNavigationVisible)
+            .animation(
+                .easeInOut(duration: 0.3),
+                value: isBottomNavigationVisible
+            )
         }
 
         .onChange(of: store.selectedTab) { _, _ in

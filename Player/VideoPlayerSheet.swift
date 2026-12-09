@@ -6,24 +6,25 @@ import SwiftUI
 
 struct VideoPlayerSheet: View {
     let video: SleepVideo
-
+    
     @ObservedObject var store: DrowseStore
-
+    
     @State private var showingSettings = false
     @State private var showingReportAlert = false
-
+    @State private var isDescriptionExpanded = false
+    
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 19) {
                     playerSection
-
+                    
                     videoInformation
-
+                    
                     actionButtons
-
+                    
                     channelSection
-
+                    
                     descriptionSection
                     
                     NotesView(video: video)
@@ -54,7 +55,7 @@ struct VideoPlayerSheet: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Minimize player")
                 }
-
+                
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingSettings = true
@@ -81,7 +82,7 @@ struct VideoPlayerSheet: View {
             Text("Video reporting is not connected yet. You can report content directly through YouTube.")
         }
     }
-
+    
     // MARK: - Player
     
     private var playerSection: some View {
@@ -99,21 +100,21 @@ struct VideoPlayerSheet: View {
         }
         .padding(.horizontal, 12)
     }
-
+    
     // MARK: - Video information
-
+    
     private var videoInformation: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(video.title)
-                .font(.system(size: 21, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(CozyTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-
+            
             HStack(spacing: 7) {
                 Text(video.channel)
-
+                
                 Text("•")
-
+                
                 Text(video.category.rawValue)
             }
             .font(.subheadline)
@@ -121,9 +122,9 @@ struct VideoPlayerSheet: View {
         }
         .padding(.horizontal, 18)
     }
-
+    
     // MARK: - Actions
-
+    
     private var actionButtons: some View {
         HStack(spacing: 0) {
             actionButton(
@@ -133,7 +134,7 @@ struct VideoPlayerSheet: View {
             ) {
                 store.toggleLike(video)
             }
-
+            
             actionButton(
                 symbol: store.isDisliked(video) ? "hand.thumbsdown.fill" : "hand.thumbsdown",
                 title: "Dislike",
@@ -141,7 +142,7 @@ struct VideoPlayerSheet: View {
             ) {
                 store.toggleDislike(video)
             }
-
+            
             actionButton(
                 symbol: store.isInWatchLater(video) ? "clock.fill" : "clock",
                 title: "Watch Later",
@@ -149,13 +150,8 @@ struct VideoPlayerSheet: View {
             ) {
                 store.toggleWatchLater(video)
             }
-
-            actionButton(
-                symbol: "note.text",
-                title: "Notes",
-                selected: false
-            ) {}
-
+            
+            
             if let shareURL = URL(
                 string: "https://www.youtube.com/watch?v=\(video.youtubeID)"
             ) {
@@ -171,7 +167,7 @@ struct VideoPlayerSheet: View {
         }
         .padding(.horizontal, 9)
     }
-
+    
     private func actionButton(
         symbol: String,
         title: String,
@@ -187,7 +183,7 @@ struct VideoPlayerSheet: View {
         }
         .buttonStyle(.plain)
     }
-
+    
     private func actionLabel(
         symbol: String,
         title: String,
@@ -196,7 +192,7 @@ struct VideoPlayerSheet: View {
         VStack(spacing: 7) {
             Image(systemName: symbol)
                 .font(.system(size: 18))
-
+            
             Text(title)
                 .font(.system(size: 10, weight: .medium))
         }
@@ -206,9 +202,9 @@ struct VideoPlayerSheet: View {
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
     }
-
+    
     // MARK: - Channel
-
+    
     private var channelSection: some View {
         HStack(spacing: 12) {
             AsyncImage(url: video.channelThumbnailURL) { image in
@@ -233,19 +229,19 @@ struct VideoPlayerSheet: View {
                         lineWidth: 0.8
                     )
             }
-
+            
             VStack(alignment: .leading, spacing: 4) {
                 Text(video.channel)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(CozyTheme.textPrimary)
-
+                
                 Text("YouTube channel")
                     .font(.caption)
                     .foregroundStyle(CozyTheme.textSecondary)
             }
-
+            
             Spacer()
-
+            
             Button {
                 store.toggleFollow(channel: video.channel)
             } label: {
@@ -276,18 +272,18 @@ struct VideoPlayerSheet: View {
         .clipShape(RoundedRectangle(cornerRadius: 15))
         .padding(.horizontal, 18)
     }
-
+    
     // MARK: - Description
-
+    
     private var descriptionSection: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("About this video")
                     .font(.headline)
                     .foregroundStyle(CozyTheme.textPrimary)
-
+                
                 Spacer()
-
+                
                 Menu {
                     Button(role: .destructive) {
                         showingReportAlert = true
@@ -299,8 +295,29 @@ struct VideoPlayerSheet: View {
                         .foregroundStyle(CozyTheme.textSecondary)
                         .padding(7)
                 }
+                
+                Button {
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        isDescriptionExpanded.toggle()
+                    }
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(CozyTheme.warmAccent)
+                        .rotationEffect(
+                            .degrees(isDescriptionExpanded ? 180 : 0)
+                        )
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    isDescriptionExpanded
+                    ? "Collapse description"
+                    : "Expand full description"
+                )
             }
-
+            
             Text(
                 video.description.isEmpty
                 ? "No description available."
@@ -309,6 +326,7 @@ struct VideoPlayerSheet: View {
             .font(.subheadline)
             .foregroundStyle(CozyTheme.textSecondary)
             .lineSpacing(4)
+            .lineLimit(isDescriptionExpanded ? nil : 4)
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(15)
