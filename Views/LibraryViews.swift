@@ -4,8 +4,6 @@
 
 import SwiftUI
 
-@State private var showingHistoryRemovalConfirmation = false
-
 // MARK: - History
 
 struct HistoryView: View {
@@ -247,6 +245,8 @@ private struct LibraryVideoRow: View {
     let video: SleepVideo
     @ObservedObject var store: DrowseStore
     var showsHistoryRemoval = false
+
+    @State private var showingHistoryRemovalConfirmation = false
 
     var body: some View {
         HStack(spacing: 13) {
