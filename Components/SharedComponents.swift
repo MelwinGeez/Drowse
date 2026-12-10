@@ -11,13 +11,11 @@ struct BottomNavigationBar: View {
     @State private var isMagnifying = false
     @State private var magnifiedTab: AppTab?
     @State private var dragLocation: CGPoint?
-    @State private var holdTask: Task<Void, Never>?
 
     private let lensWidth: CGFloat = 108
     private let lensHeight: CGFloat = 68
     private let lensZoom: CGFloat = 1.2
     private let barHeight: CGFloat = 56
-    private let holdDuration: UInt64 = 50_000_000
 
     var body: some View {
         GeometryReader { geometry in
@@ -61,7 +59,10 @@ struct BottomNavigationBar: View {
                         y: barHeight / 2 - lensHeight / 2 - 12
                     )
                     .allowsHitTesting(false)
-                    .transition(.opacity)
+                    .transition(
+                        .scale(scale: 0.82)
+                            .combined(with: .opacity)
+                    )
                 }
             }
             .frame(width: barWidth, height: barHeight)
@@ -188,7 +189,7 @@ struct BottomNavigationBar: View {
     }
 
     // MARK: - Gesture
-
+    
     private func scrubGesture(
         totalWidth: CGFloat,
         tabWidth: CGFloat
@@ -209,35 +210,23 @@ struct BottomNavigationBar: View {
 
                 magnifiedTab = AppTab.allCases[index]
 
-                // Start the hold timer immediately on touch-down.
-                // The lens appears even if the finger hasn't moved.
-                if holdTask == nil && !isMagnifying {
-                    holdTask = Task { @MainActor in
-                        try? await Task.sleep(
-                            nanoseconds: holdDuration
+                // Activate the magnifier immediately on touch-down.
+                // The transition handles the visual animation.
+                if !isMagnifying {
+                    withAnimation(
+                        .spring(
+                            response: 0.22,
+                            dampingFraction: 0.78
                         )
-
-                        guard !Task.isCancelled else {
-                            return
-                        }
-
-                        withAnimation(
-                            .spring(
-                                response: 0.10,
-                                dampingFraction: 0.82
-                            )
-                        ) {
-                            isMagnifying = true
-                        }
+                    ) {
+                        isMagnifying = true
                     }
                 }
             }
-            .onEnded { value in
+        
+            .onEnded { _ in
                 let destination = magnifiedTab
                 let shouldSelect = isMagnifying
-
-                holdTask?.cancel()
-                holdTask = nil
 
                 if shouldSelect, let destination {
                     withAnimation(.easeInOut(duration: 0.32)) {
@@ -250,9 +239,6 @@ struct BottomNavigationBar: View {
     }
 
     private func resetMagnifier() {
-        holdTask?.cancel()
-        holdTask = nil
-
         withAnimation(.easeOut(duration: 0.18)) {
             isMagnifying = false
             magnifiedTab = nil
