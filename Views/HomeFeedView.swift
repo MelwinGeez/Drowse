@@ -4,6 +4,41 @@
 
 import SwiftUI
 
+private struct FeedCardBlurModifier: AnimatableModifier {
+    var blur: CGFloat
+    var opacity: Double
+
+    var animatableData: AnimatablePair<CGFloat, Double> {
+        get { AnimatablePair(blur, opacity) }
+        set {
+            blur = newValue.first
+            opacity = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: blur)
+            .opacity(opacity)
+            .scaleEffect(0.985 + (1 - opacity) * 0.015)
+    }
+}
+
+private extension AnyTransition {
+    static var drowseFeedInsertion: AnyTransition {
+        .modifier(
+            active: FeedCardBlurModifier(
+                blur: 14,
+                opacity: 0
+            ),
+            identity: FeedCardBlurModifier(
+                blur: 0,
+                opacity: 1
+            )
+        )
+    }
+}
+
 struct HomeFeedView: View {
     @ObservedObject var store: DrowseStore
     @Binding var showFloatingCategories: Bool
@@ -379,6 +414,12 @@ struct HomeFeedView: View {
                         video: video,
                         store: store
                     )
+                    .transition(
+                        .asymmetric(
+                            insertion: .drowseFeedInsertion,
+                            removal: .opacity
+                        )
+                    )
                     .onAppear {
                         if video.id == store.homeVideos.last?.id {
                             Task {
@@ -388,6 +429,10 @@ struct HomeFeedView: View {
                     }
                 }
             }
+            .animation(
+                .easeInOut(duration: 0.65),
+                value: store.homeVideos.map(\.id)
+            )
             
             if store.isLoadingMore {
                 ProgressView()
