@@ -17,7 +17,7 @@ struct BottomNavigationBar: View {
     private let lensHeight: CGFloat = 68
     private let lensZoom: CGFloat = 1.2
     private let barHeight: CGFloat = 56
-    private let holdDuration: UInt64 = 130_000_000
+    private let holdDuration: UInt64 = 50_000_000
 
     var body: some View {
         GeometryReader { geometry in
@@ -61,10 +61,7 @@ struct BottomNavigationBar: View {
                         y: barHeight / 2 - lensHeight / 2 - 12
                     )
                     .allowsHitTesting(false)
-                    .transition(
-                        .scale(scale: 0.85)
-                            .combined(with: .opacity)
-                    )
+                    .transition(.opacity)
                 }
             }
             .frame(width: barWidth, height: barHeight)
@@ -226,8 +223,8 @@ struct BottomNavigationBar: View {
 
                         withAnimation(
                             .spring(
-                                response: 0.18,
-                                dampingFraction: 0.78
+                                response: 0.10,
+                                dampingFraction: 0.82
                             )
                         ) {
                             isMagnifying = true

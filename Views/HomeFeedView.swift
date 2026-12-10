@@ -37,19 +37,6 @@ private extension AnyTransition {
             )
         )
     }
-    
-    static var drowseCategoryChange: AnyTransition {
-        .modifier(
-            active: FeedCardBlurModifier(
-                blur: 9,
-                opacity: 0
-            ),
-            identity: FeedCardBlurModifier(
-                blur: 0,
-                opacity: 1
-            )
-        )
-    }
 }
 
 struct HomeFeedView: View {
@@ -411,7 +398,7 @@ struct HomeFeedView: View {
                     .foregroundStyle(CozyTheme.textSecondary)
             }
             .frame(maxWidth: .infinity)
-            .padding(.top, 75)
+            .padding(.top, 12)
             
         } else if store.homeVideos.isEmpty {
             emptyFeed
@@ -453,12 +440,7 @@ struct HomeFeedView: View {
                 }
             }
             .id(feedSelectionID)
-            .transition(
-                .asymmetric(
-                    insertion: .drowseCategoryChange,
-                    removal: .drowseCategoryChange
-                )
-            )
+            .transition(.opacity)
             .animation(
                 .easeInOut(duration: 0.32),
                 value: feedSelectionID
@@ -531,7 +513,7 @@ struct HomeFeedView: View {
             .tint(CozyTheme.warmAccent)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 65)
+        .padding(.top, 16)
     }
     
     
