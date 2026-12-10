@@ -11,6 +11,7 @@ struct BottomNavigationBar: View {
     @State private var isMagnifying = false
     @State private var magnifiedTab: AppTab?
     @State private var dragLocation: CGPoint?
+    @State private var touchStartLocation: CGPoint?
 
     private let lensWidth: CGFloat = 108
     private let lensHeight: CGFloat = 68
@@ -60,7 +61,10 @@ struct BottomNavigationBar: View {
                     )
                     .allowsHitTesting(false)
                     .transition(
-                        .scale(scale: 0.70, anchor: .bottom)
+                        .offset(y: 18)
+                            .combined(
+                                with: .scale(scale: 0.70, anchor: .bottom)
+                            )
                             .combined(with: .opacity)
                     )
                 }
@@ -91,12 +95,6 @@ struct BottomNavigationBar: View {
             // Important: don't clip the whole ZStack.
             // The magnifier needs to extend above the bar.
             .contentShape(Capsule())
-            .simultaneousGesture(
-                magnifierHoldGesture(
-                    totalWidth: barWidth,
-                    tabWidth: tabWidth
-                )
-            )
             .simultaneousGesture(
                 magnifierDragGesture(
                     totalWidth: barWidth,
@@ -196,35 +194,6 @@ struct BottomNavigationBar: View {
 
     // MARK: - Magnifier gestures
 
-    private func magnifierHoldGesture(
-        totalWidth: CGFloat,
-        tabWidth: CGFloat
-    ) -> some Gesture {
-        LongPressGesture(
-            minimumDuration: 0.125,
-            maximumDistance: 100
-        )
-        .onChanged { pressing in
-            guard pressing, !isMagnifying else { return }
-
-            let location = dragLocation
-                ?? CGPoint(
-                    x: totalWidth / 2,
-                    y: barHeight / 2
-                )
-
-            let index = min(
-                AppTab.allCases.count - 1,
-                max(0, Int(location.x / tabWidth))
-            )
-
-            withAnimation(.snappy(duration: 0.18)) {
-                isMagnifying = true
-                magnifiedTab = AppTab.allCases[index]
-            }
-        }
-    }
-
     private func magnifierDragGesture(
         totalWidth: CGFloat,
         tabWidth: CGFloat
@@ -236,14 +205,56 @@ struct BottomNavigationBar: View {
                     y: barHeight / 2
                 )
 
+                let isFirstTouch = touchStartLocation == nil
+
+                if isFirstTouch {
+                    touchStartLocation = location
+                }
+
                 dragLocation = location
 
-                let index = min(
-                    AppTab.allCases.count - 1,
-                    max(0, Int(location.x / tabWidth))
-                )
+                // A stationary hold activates after a very short delay.
+                if isFirstTouch {
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + 0.075
+                    ) {
+                        guard
+                            touchStartLocation != nil,
+                            !isMagnifying,
+                            let currentLocation = dragLocation
+                        else {
+                            return
+                        }
 
+                        activateMagnifier(
+                            at: currentLocation,
+                            tabWidth: tabWidth
+                        )
+                    }
+                }
+
+                // Moving the finger activates immediately.
+                if let start = touchStartLocation {
+                    let distance = hypot(
+                        location.x - start.x,
+                        location.y - start.y
+                    )
+
+                    if distance > 5 && !isMagnifying {
+                        activateMagnifier(
+                            at: location,
+                            tabWidth: tabWidth
+                        )
+                    }
+                }
+
+                // Keep the enlarged icon synchronized with the finger.
                 if isMagnifying {
+                    let index = min(
+                        AppTab.allCases.count - 1,
+                        max(0, Int(location.x / tabWidth))
+                    )
+
                     magnifiedTab = AppTab.allCases[index]
                 }
             }
@@ -260,12 +271,31 @@ struct BottomNavigationBar: View {
                 resetMagnifier()
             }
     }
+
+    private func activateMagnifier(
+        at location: CGPoint,
+        tabWidth: CGFloat
+    ) {
+        guard !isMagnifying else { return }
+
+        let index = min(
+            AppTab.allCases.count - 1,
+            max(0, Int(location.x / tabWidth))
+        )
+
+        withAnimation(.snappy(duration: 0.18)) {
+            isMagnifying = true
+            magnifiedTab = AppTab.allCases[index]
+        }
+    }
+
     
     private func resetMagnifier() {
         withAnimation(.easeOut(duration: 0.18)) {
             isMagnifying = false
             magnifiedTab = nil
             dragLocation = nil
+            touchStartLocation = nil
         }
     }
 }
