@@ -97,6 +97,8 @@ struct BottomNavigationBar: View {
                     tabWidth: tabWidth
                 )
             )
+            .simultaneousGesture(magnifierHoldGesture()
+            )
         }
         .frame(height: barHeight)
         .padding(.horizontal, 22)
@@ -187,6 +189,25 @@ struct BottomNavigationBar: View {
             y: 7
         )
     }
+    
+    private func magnifierHoldGesture() -> some Gesture {
+        LongPressGesture(
+            minimumDuration: 0.10,
+            maximumDistance: 100
+        )
+        .onChanged { _ in
+            guard !isMagnifying else { return }
+
+            withAnimation(
+                .spring(
+                    response: 0.11,
+                    dampingFraction: 0.82
+                )
+            ) {
+                isMagnifying = true
+            }
+        }
+    }
 
     // MARK: - Gesture
     
@@ -209,21 +230,7 @@ struct BottomNavigationBar: View {
                 )
 
                 magnifiedTab = AppTab.allCases[index]
-
-                // Activate the magnifier immediately on touch-down.
-                // The transition handles the visual animation.
-                if !isMagnifying {
-                    withAnimation(
-                        .spring(
-                            response: 0.22,
-                            dampingFraction: 0.78
-                        )
-                    ) {
-                        isMagnifying = true
-                    }
-                }
             }
-        
             .onEnded { _ in
                 let destination = magnifiedTab
                 let shouldSelect = isMagnifying
@@ -237,7 +244,7 @@ struct BottomNavigationBar: View {
                 resetMagnifier()
             }
     }
-
+    
     private func resetMagnifier() {
         withAnimation(.easeOut(duration: 0.18)) {
             isMagnifying = false
