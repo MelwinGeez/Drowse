@@ -68,6 +68,8 @@ struct HomeFeedView: View {
     @State private var showingSearch = false
     @State private var quoteIndex = DrowseQuote.dailyIndex
     @State private var quoteVisible = true
+    @State private var categoryFeedBlur: CGFloat = 0
+    @State private var categoryFeedOpacity: Double = 1
     
     var body: some View {
         Group {
@@ -143,6 +145,17 @@ struct HomeFeedView: View {
         }
         .task {
             await rotateQuotes()
+        }
+        .onChange(of: feedSelectionID) { _, _ in
+            // Start the new category slightly blurred and transparent.
+            categoryFeedBlur = 22
+            categoryFeedOpacity = 0
+
+            // Bring it smoothly into focus.
+            withAnimation(.easeInOut(duration: 0.48)) {
+                categoryFeedBlur = 0
+                categoryFeedOpacity = 1
+            }
         }
     }
 
@@ -460,21 +473,11 @@ struct HomeFeedView: View {
                 }
             }
             .id(feedSelectionID)
-            .transition(
-                .modifier(
-                    active: CategoryPageBlurModifier(
-                        blur: 22,
-                        opacity: 0
-                    ),
-                    identity: CategoryPageBlurModifier(
-                        blur: 0,
-                        opacity: 1
-                    )
+            .modifier(
+                CategoryPageBlurModifier(
+                    blur: categoryFeedBlur,
+                    opacity: categoryFeedOpacity
                 )
-            )
-            .animation(
-                .easeInOut(duration: 0.48),
-                value: feedSelectionID
             )
             
             if store.isLoadingMore {

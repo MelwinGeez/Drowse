@@ -102,7 +102,7 @@ struct BottomNavigationBar: View {
                 )
             )
             .animation(
-                .spring(response: 0.34, dampingFraction: 0.76),
+                .spring(response: 0.17, dampingFraction: 0.76),
                 value: isMagnifying
             )
         }
