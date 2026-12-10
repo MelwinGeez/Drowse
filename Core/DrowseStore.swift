@@ -281,7 +281,19 @@ final class DrowseStore: ObservableObject {
         isLoadingFeed = true
         feedStatusNote = nil
 
-        let query = searchQuery(for: category)
+        // Keep the old query and page token in case the refresh fails.
+        let previousQuery = activeSearchQueries[category]
+        let previousPageToken = nextPageTokens[category]
+
+        // A manual refresh rotates to another search phrase.
+        // Initial loads simply select the first available phrase.
+        let query = searchQuery(
+            for: category,
+            rotating: forceNetwork && previousQuery != nil
+        )
+
+        // Preserve the existing feed so refreshed results can be placed above it.
+        let existingVideos = homeVideos
 
         do {
             let response = try await youtubeService.searchVideos(
@@ -341,16 +353,36 @@ final class DrowseStore: ObservableObject {
                 category: category
             )
 
+            // Keep already displayed videos out of the refreshed top section.
+            let existingIDs = Set(
+                existingVideos.map(\.youtubeID)
+            )
 
-            categoryCache[category] = videos
+            var seenIDs = existingIDs
+
+            let freshVideos = videos.filter { video in
+                seenIDs.insert(video.youtubeID).inserted
+            }
+
+            // Put newly discovered videos first, followed by the previous feed.
+            // This preserves older results for continued scrolling.
+            let mergedVideos = freshVideos + existingVideos
+
+            categoryCache[category] = mergedVideos
             nextPageTokens[category] = response.nextPageToken
             lastRefreshDates[category] = Date()
 
-            homeVideos = videos
+            homeVideos = mergedVideos
             isLoadingFeed = false
-            feedStatusNote = videos.isEmpty
-                ? "No videos were found. Try another category."
-                : nil
+
+            if freshVideos.isEmpty && !existingVideos.isEmpty {
+                feedStatusNote =
+                    "No new videos found this time. Your existing feed is still here."
+            } else {
+                feedStatusNote = mergedVideos.isEmpty
+                    ? "No videos were found. Try another category."
+                    : nil
+            }
 
             saveState()
 
@@ -367,6 +399,11 @@ final class DrowseStore: ObservableObject {
                 feedStatusNote = nil
                 return
             }
+            
+            // The new query did not produce a usable page.
+            // Restore the query/token pair that was working before.
+            activeSearchQueries[category] = previousQuery
+            nextPageTokens[category] = previousPageToken
 
             if homeVideos.isEmpty {
                 feedStatusNote = error.localizedDescription
@@ -581,23 +618,28 @@ final class DrowseStore: ObservableObject {
         }
     }
 
-    private func searchQuery(for category: SleepCategory) -> String {
-        if let activeQuery = activeSearchQueries[category] {
-            return activeQuery
-        }
-
+    private func searchQuery(
+        for category: SleepCategory,
+        rotating: Bool = false
+    ) -> String {
         let queries = category.searchQueries
 
         guard !queries.isEmpty else {
             return "sleep ambience"
         }
 
+        // Reuse the current query unless this is a deliberate refresh.
+        if !rotating,
+           let activeQuery = activeSearchQueries[category] {
+            return activeQuery
+        }
+
         let index = queryVariantIndices[category] ?? 0
         let safeIndex = index % queries.count
-
         let query = queries[safeIndex]
 
         queryVariantIndices[category] = (safeIndex + 1) % queries.count
+        activeSearchQueries[category] = query
 
         return query
     }
