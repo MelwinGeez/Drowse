@@ -39,7 +39,6 @@ private struct CategoryPageBlurModifier: AnimatableModifier {
         content
             .blur(radius: blur)
             .opacity(opacity)
-            .scaleEffect(0.985 + opacity * 0.015)
     }
 }
 
@@ -305,11 +304,13 @@ struct HomeFeedView: View {
     
     private func categoryButton(_ category: SleepCategory) -> some View {
         let isSelected =
-        store.selectedCategory == category
-        && store.selectedCustomCategoryID == nil
-        
+            store.selectedCategory == category
+            && store.selectedCustomCategoryID == nil
+
         return Button {
-            store.selectCategory(category)
+            withAnimation(.easeInOut(duration: 0.32)) {
+                store.selectCategory(category)
+            }
         } label: {
             categoryPillContent(
                 title: category.rawValue,
@@ -318,14 +319,16 @@ struct HomeFeedView: View {
         }
         .buttonStyle(.plain)
     }
-    
+
     private func customCategoryButton(
         _ category: DrowseCustomCategory
     ) -> some View {
         let isSelected = store.selectedCustomCategoryID == category.id
-        
+
         return Button {
-            store.selectCustomCategory(category)
+            withAnimation(.easeInOut(duration: 0.32)) {
+                store.selectCustomCategory(category)
+            }
         } label: {
             categoryPillContent(
                 title: category.name,
@@ -334,6 +337,8 @@ struct HomeFeedView: View {
         }
         .buttonStyle(.plain)
     }
+    
+    
     
     private var feedSelectionID: String {
         if let customID = store.selectedCustomCategoryID {
@@ -348,7 +353,7 @@ struct HomeFeedView: View {
             .transition(
                 .modifier(
                     active: CategoryPageBlurModifier(
-                        blur: 10,
+                        blur: 9,
                         opacity: 0
                     ),
                     identity: CategoryPageBlurModifier(
@@ -356,10 +361,6 @@ struct HomeFeedView: View {
                         opacity: 1
                     )
                 )
-            )
-            .animation(
-                .easeInOut(duration: 0.38),
-                value: feedSelectionID
             )
     }
 
