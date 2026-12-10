@@ -15,6 +15,7 @@ struct BottomNavigationBar: View {
     @State private var gestureStartedAt: TimeInterval?
     @State private var didLogFirstMovement = false
     @State private var firstTouchEventDate: Date?
+    @State private var lensAppearanceDelay: Double?
 
     private let lensWidth: CGFloat = 108
     private let lensHeight: CGFloat = 68
@@ -56,13 +57,15 @@ struct BottomNavigationBar: View {
                         point: point
                     )
                     .onAppear {
-                        if let touchDate = firstTouchEventDate {
-                            let elapsed = Date().timeIntervalSince(touchDate) * 1000
+                        guard let startTime = gestureStartedAt else { return }
 
-                            print(
-                                "[LG] Lens appeared: \(String(format: "%.2f", elapsed)) ms after touch event"
-                            )
-                        }
+                        let elapsed = (
+                            ProcessInfo.processInfo.systemUptime - startTime
+                        ) * 1000
+
+                        print(
+                            "[LG] Lens appeared \(String(format: "%.2f", elapsed)) ms after callback"
+                        )
                     }
                     .position(
                         x: min(
@@ -214,18 +217,11 @@ struct BottomNavigationBar: View {
                 let isFirstTouch = touchStartLocation == nil
 
                 if isFirstTouch {
-                    let eventDate = value.time
-                    let callbackDate = Date()
-
-                    firstTouchEventDate = eventDate
                     gestureStartedAt = now
                     didLogFirstMovement = false
                     touchStartLocation = location
 
-                    let callbackDelay = callbackDate.timeIntervalSince(eventDate) * 1000
-
-                    print("[LG] Touch event timestamp: \(eventDate)")
-                    print("[LG] Callback delivery delay: \(String(format: "%.2f", callbackDelay)) ms")
+                    print("[LG] First gesture callback received")
                 }
 
                 dragLocation = location
