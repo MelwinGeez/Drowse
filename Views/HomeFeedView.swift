@@ -39,7 +39,7 @@ private struct CategoryPageBlurModifier: AnimatableModifier {
         content
             .blur(radius: blur)
             .opacity(opacity)
-            .scaleEffect(0.985 + (1 - opacity) * 0.015)
+            .scaleEffect(0.985 + opacity * 0.015)
     }
 }
 
@@ -78,7 +78,7 @@ struct HomeFeedView: View {
                             categorySelector
                         }
 
-                        feedContent
+                        animatedFeedContent
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 16)
@@ -127,7 +127,7 @@ struct HomeFeedView: View {
                             header
                             categorySelector
                         }
-                        feedContent
+                        animatedFeedContent
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 16)
@@ -309,9 +309,7 @@ struct HomeFeedView: View {
         && store.selectedCustomCategoryID == nil
         
         return Button {
-            withAnimation(.easeInOut(duration: 0.32)) {
-                store.selectCategory(category)
-            }
+            store.selectCategory(category)
         } label: {
             categoryPillContent(
                 title: category.rawValue,
@@ -327,9 +325,7 @@ struct HomeFeedView: View {
         let isSelected = store.selectedCustomCategoryID == category.id
         
         return Button {
-            withAnimation(.easeInOut(duration: 0.32)) {
-                store.selectCustomCategory(category)
-            }
+            store.selectCustomCategory(category)
         } label: {
             categoryPillContent(
                 title: category.name,
@@ -344,6 +340,27 @@ struct HomeFeedView: View {
             return "custom-\(customID)"
         }
         return "category-\(store.selectedCategory.rawValue)"
+    }
+    
+    private var animatedFeedContent: some View {
+        feedContent
+            .id(feedSelectionID)
+            .transition(
+                .modifier(
+                    active: CategoryPageBlurModifier(
+                        blur: 10,
+                        opacity: 0
+                    ),
+                    identity: CategoryPageBlurModifier(
+                        blur: 0,
+                        opacity: 1
+                    )
+                )
+            )
+            .animation(
+                .easeInOut(duration: 0.38),
+                value: feedSelectionID
+            )
     }
 
         @ViewBuilder
@@ -458,10 +475,6 @@ struct HomeFeedView: View {
                     }
                 }
             }
-            .animation(
-                .easeInOut(duration: 0.42),
-                value: store.homeVideos.map(\.id)
-            )
             
             if store.isLoadingMore {
                 ProgressView()
