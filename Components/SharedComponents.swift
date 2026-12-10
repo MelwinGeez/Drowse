@@ -14,6 +14,7 @@ struct BottomNavigationBar: View {
     @State private var touchStartLocation: CGPoint?
     @State private var gestureStartedAt: TimeInterval?
     @State private var didLogFirstMovement = false
+    @State private var firstTouchEventDate: Date?
 
     private let lensWidth: CGFloat = 108
     private let lensHeight: CGFloat = 68
@@ -54,6 +55,15 @@ struct BottomNavigationBar: View {
                         tabWidth: tabWidth,
                         point: point
                     )
+                    .onAppear {
+                        if let touchDate = firstTouchEventDate {
+                            let elapsed = Date().timeIntervalSince(touchDate) * 1000
+
+                            print(
+                                "[LG] Lens appeared: \(String(format: "%.2f", elapsed)) ms after touch event"
+                            )
+                        }
+                    }
                     .position(
                         x: min(
                             max(point.x, lensWidth / 2),
@@ -204,11 +214,18 @@ struct BottomNavigationBar: View {
                 let isFirstTouch = touchStartLocation == nil
 
                 if isFirstTouch {
+                    let eventDate = value.time
+                    let callbackDate = Date()
+
+                    firstTouchEventDate = eventDate
                     gestureStartedAt = now
                     didLogFirstMovement = false
                     touchStartLocation = location
 
-                    print("[LG] First gesture callback received")
+                    let callbackDelay = callbackDate.timeIntervalSince(eventDate) * 1000
+
+                    print("[LG] Touch event timestamp: \(eventDate)")
+                    print("[LG] Callback delivery delay: \(String(format: "%.2f", callbackDelay)) ms")
                 }
 
                 dragLocation = location
