@@ -14,8 +14,6 @@ struct BottomNavigationBar: View {
     @State private var touchStartLocation: CGPoint?
     @State private var gestureStartedAt: TimeInterval?
     @State private var didLogFirstMovement = false
-    @State private var firstTouchEventDate: Date?
-    @State private var lensAppearanceDelay: Double?
 
     private let lensWidth: CGFloat = 108
     private let lensHeight: CGFloat = 68
@@ -55,6 +53,10 @@ struct BottomNavigationBar: View {
                         barWidth: barWidth,
                         tabWidth: tabWidth,
                         point: point
+                    )
+                    .transition(
+                        .scale(scale: 0.9)
+                            .combined(with: .opacity)
                     )
                     .onAppear {
                         guard let startTime = gestureStartedAt else { return }
@@ -221,7 +223,13 @@ struct BottomNavigationBar: View {
                     didLogFirstMovement = false
                     touchStartLocation = location
 
+                    let eventTime = value.time.timeIntervalSinceReferenceDate
+                    let callbackDelay = (now - eventTime) * 1000
+
                     print("[LG] First gesture callback received")
+                    print(
+                        "[LG] Touch-to-callback delay: \(String(format: "%.2f", callbackDelay)) ms"
+                    )
                 }
 
                 dragLocation = location
@@ -303,8 +311,10 @@ struct BottomNavigationBar: View {
             max(0, Int(location.x / tabWidth))
         )
 
-        isMagnifying = true
-        magnifiedTab = AppTab.allCases[index]
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.75)) {
+            isMagnifying = true
+            magnifiedTab = AppTab.allCases[index]
+        }
     }
 
     private func resetMagnifier() {
