@@ -38,19 +38,6 @@ private extension AnyTransition {
         )
     }
 }
-    
-    static var drowseCategoryChange: AnyTransition {
-        .asymmetric(
-            insertion: .modifier(
-                active: FeedCardBlurModifier(blur: 18, opacity: 0),
-                identity: FeedCardBlurModifier(blur: 0, opacity: 1)
-            ),
-            removal: .modifier(
-                active: FeedCardBlurModifier(blur: 14, opacity: 0),
-                identity: FeedCardBlurModifier(blur: 0, opacity: 1)
-            )
-        )
-    }
 
 struct HomeFeedView: View {
     @ObservedObject var store: DrowseStore
@@ -72,7 +59,7 @@ struct HomeFeedView: View {
                             categorySelector
                         }
 
-                        FeedContent
+                        feedContent
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 16)
@@ -121,7 +108,7 @@ struct HomeFeedView: View {
                             header
                             categorySelector
                         }
-                        FeedContent
+                        feedContent
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 16)
@@ -313,6 +300,7 @@ struct HomeFeedView: View {
             )
         }
         .buttonStyle(.plain)
+    }
     
     private func customCategoryButton(
         _ category: DrowseCustomCategory
