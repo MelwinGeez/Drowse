@@ -37,6 +37,7 @@ private extension AnyTransition {
             )
         )
     }
+}
     
     static var drowseCategoryChange: AnyTransition {
         .asymmetric(
@@ -50,7 +51,6 @@ private extension AnyTransition {
             )
         )
     }
-}
 
 struct HomeFeedView: View {
     @ObservedObject var store: DrowseStore
@@ -72,7 +72,7 @@ struct HomeFeedView: View {
                             categorySelector
                         }
 
-                        animatedFeedContent
+                        FeedContent
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 16)
@@ -121,8 +121,7 @@ struct HomeFeedView: View {
                             header
                             categorySelector
                         }
-
-                        animatedFeedContent
+                        FeedContent
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 16)
@@ -304,7 +303,9 @@ struct HomeFeedView: View {
         && store.selectedCustomCategoryID == nil
         
         return Button {
-            store.selectCategory(category)
+            withAnimation(.easeInOut(duration: 0.58)) {
+                store.selectCategory(category)
+            }
         } label: {
             categoryPillContent(
                 title: category.rawValue,
@@ -312,7 +313,6 @@ struct HomeFeedView: View {
             )
         }
         .buttonStyle(.plain)
-    }
     
     private func customCategoryButton(
         _ category: DrowseCustomCategory
@@ -320,7 +320,9 @@ struct HomeFeedView: View {
         let isSelected = store.selectedCustomCategoryID == category.id
         
         return Button {
-            store.selectCustomCategory(category)
+            withAnimation(.easeInOut(duration: 0.58)) {
+                store.selectCustomCategory(category)
+            }
         } label: {
             categoryPillContent(
                 title: category.name,
@@ -443,7 +445,7 @@ struct HomeFeedView: View {
                 }
             }
             .animation(
-                .easeInOut(duration: 0.65),
+                .easeInOut(duration: 0.58),
                 value: store.homeVideos.map(\.id)
             )
             
@@ -455,20 +457,6 @@ struct HomeFeedView: View {
             }
         }
     }
-    
-    private var feedIdentity: String {
-        "\(store.selectedCategory.rawValue)-\(store.selectedCustomCategoryID?.uuidString ?? "standard")"
-    }
-    
-    private var animatedFeedContent: some View {
-         feedContent
-             .id(feedIdentity)
-             .transition(.drowseCategoryChange)
-             .animation(
-                 .easeInOut(duration: 0.58),
-                 value: feedIdentity
-             )
-     }
     
     private var emptyFeed: some View {
         VStack(spacing: 13) {

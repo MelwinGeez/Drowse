@@ -17,7 +17,7 @@ struct BottomNavigationBar: View {
     private let lensHeight: CGFloat = 68
     private let lensZoom: CGFloat = 1.2
     private let barHeight: CGFloat = 56
-    private let holdDuration: UInt64 = 420_000_000
+    private let holdDuration: UInt64 = 225_000_000
 
     var body: some View {
         GeometryReader { geometry in
@@ -58,7 +58,7 @@ struct BottomNavigationBar: View {
                             max(point.x, lensWidth / 2),
                             barWidth - lensWidth / 2
                         ),
-                        y: point.y - lensHeight / 2 - 14
+                        y: barHeight / 2 - lensHeight / 2 - 12
                     )
                     .allowsHitTesting(false)
                     .transition(
@@ -200,7 +200,7 @@ struct BottomNavigationBar: View {
             .onChanged { value in
                 let location = CGPoint(
                     x: min(max(value.location.x, 0), totalWidth),
-                    y: value.location.y
+                    y: barHeight / 2
                 )
 
                 dragLocation = location
