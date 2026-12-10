@@ -37,6 +37,19 @@ private extension AnyTransition {
             )
         )
     }
+    
+    static var drowseCategoryChange: AnyTransition {
+        .modifier(
+            active: FeedCardBlurModifier(
+                blur: 9,
+                opacity: 0
+            ),
+            identity: FeedCardBlurModifier(
+                blur: 0,
+                opacity: 1
+            )
+        )
+    }
 }
 
 struct HomeFeedView: View {
@@ -290,7 +303,7 @@ struct HomeFeedView: View {
         && store.selectedCustomCategoryID == nil
         
         return Button {
-            withAnimation(.easeInOut(duration: 0.58)) {
+            withAnimation(.easeInOut(duration: 0.32)) {
                 store.selectCategory(category)
             }
         } label: {
@@ -308,7 +321,7 @@ struct HomeFeedView: View {
         let isSelected = store.selectedCustomCategoryID == category.id
         
         return Button {
-            withAnimation(.easeInOut(duration: 0.58)) {
+            withAnimation(.easeInOut(duration: 0.32)) {
                 store.selectCustomCategory(category)
             }
         } label: {
@@ -318,6 +331,13 @@ struct HomeFeedView: View {
             )
         }
         .buttonStyle(.plain)
+    }
+    
+    private var feedSelectionID: String {
+        if let customID = store.selectedCustomCategoryID {
+            return "custom-\(customID)"
+        }
+        return "category-\(store.selectedCategory.rawValue)"
     }
 
         @ViewBuilder
@@ -432,9 +452,16 @@ struct HomeFeedView: View {
                     }
                 }
             }
+            .id(feedSelectionID)
+            .transition(
+                .asymmetric(
+                    insertion: .drowseCategoryChange,
+                    removal: .drowseCategoryChange
+                )
+            )
             .animation(
-                .easeInOut(duration: 0.58),
-                value: store.homeVideos.map(\.id)
+                .easeInOut(duration: 0.32),
+                value: feedSelectionID
             )
             
             if store.isLoadingMore {
