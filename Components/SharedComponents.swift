@@ -92,7 +92,13 @@ struct BottomNavigationBar: View {
             // The magnifier needs to extend above the bar.
             .contentShape(Capsule())
             .simultaneousGesture(
-                magnifierGesture(
+                magnifierHoldGesture(
+                    totalWidth: barWidth,
+                    tabWidth: tabWidth
+                )
+            )
+            .simultaneousGesture(
+                magnifierDragGesture(
                     totalWidth: barWidth,
                     tabWidth: tabWidth
                 )
@@ -188,47 +194,56 @@ struct BottomNavigationBar: View {
         )
     }
 
-    // MARK: - Gesture
-    
-    private func magnifierGesture(
+    // MARK: - Magnifier gestures
+
+    private func magnifierHoldGesture(
         totalWidth: CGFloat,
         tabWidth: CGFloat
     ) -> some Gesture {
-        let hold = LongPressGesture(
+        LongPressGesture(
             minimumDuration: 0.125,
             maximumDistance: 100
         )
+        .onChanged { pressing in
+            guard pressing, !isMagnifying else { return }
 
-        let drag = DragGesture(minimumDistance: 0)
-
-        return hold
-            .simultaneously(with: drag)
-            .onChanged { value in
-                let location = value.second?.location
-                    ?? dragLocation
-                    ?? CGPoint(
-                        x: totalWidth / 2,
-                        y: barHeight / 2
-                    )
-
-                let clampedLocation = CGPoint(
-                    x: min(max(location.x, 0), totalWidth),
+            let location = dragLocation
+                ?? CGPoint(
+                    x: totalWidth / 2,
                     y: barHeight / 2
                 )
 
-                let index = min(
-                    AppTab.allCases.count - 1,
-                    max(0, Int(clampedLocation.x / tabWidth))
+            let index = min(
+                AppTab.allCases.count - 1,
+                max(0, Int(location.x / tabWidth))
+            )
+
+            withAnimation(.snappy(duration: 0.18)) {
+                isMagnifying = true
+                magnifiedTab = AppTab.allCases[index]
+            }
+        }
+    }
+
+    private func magnifierDragGesture(
+        totalWidth: CGFloat,
+        tabWidth: CGFloat
+    ) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                let location = CGPoint(
+                    x: min(max(value.location.x, 0), totalWidth),
+                    y: barHeight / 2
                 )
 
-                if value.first == true && !isMagnifying {
-                    withAnimation(.snappy(duration: 0.18)) {
-                        isMagnifying = true
-                        dragLocation = clampedLocation
-                        magnifiedTab = AppTab.allCases[index]
-                    }
-                } else if isMagnifying {
-                    dragLocation = clampedLocation
+                dragLocation = location
+
+                let index = min(
+                    AppTab.allCases.count - 1,
+                    max(0, Int(location.x / tabWidth))
+                )
+
+                if isMagnifying {
                     magnifiedTab = AppTab.allCases[index]
                 }
             }
