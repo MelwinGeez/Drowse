@@ -444,13 +444,16 @@ final class DrowseStore: ObservableObject {
             saveState()
 
         } catch {
+            print("""
+            [Drowse Refresh] REQUEST FAILED
+            Error: \(error)
+            Task cancelled: \(Task.isCancelled)
+            Request ID: \(requestID)
+            Still active: \(activeFeedRequestID == requestID)
+            Selected category: \(selectedCategory.rawValue)
+            Original category: \(category.rawValue)
+            """)
 
-            print("[Drowse Refresh] ERROR: \(error)")
-
-            guard activeFeedRequestID == requestID else {
-                return
-            }
-            
             guard activeFeedRequestID == requestID else {
                 return
             }
@@ -463,9 +466,8 @@ final class DrowseStore: ObservableObject {
                 feedStatusNote = nil
                 return
             }
-            
-            // The new query did not produce a usable page.
-            // Restore the query/token pair that was working before.
+
+            // Restore the previous working query and page token.
             activeSearchQueries[category] = previousQuery
             nextPageTokens[category] = previousPageToken
 
