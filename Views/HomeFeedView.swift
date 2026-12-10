@@ -34,7 +34,7 @@ struct HomeFeedView: View {
                 }
                 .refreshable {
                     print("[Drowse Refresh] Pull-to-refresh triggered")
-                    await store.loadCategoryFeed(forceNetwork: true)
+                    await store.refreshFeedFromPullToRefresh()
                 }
                 // Attach geometry tracking before adding the floating
                 // horizontal category bar as an overlay.

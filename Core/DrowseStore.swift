@@ -115,13 +115,18 @@ final class DrowseStore: ObservableObject {
         followedChannels = state.followedChannels
         likedVideoIDs = state.likedVideoIDs
         dislikedVideoIDs = state.dislikedVideoIDs
-        selectedCategory = state.selectedCategory
+        
+        // Always start the app on For you,
+        // while preserving the user's cached feed for every category.
+        selectedCategory = .forYou
+
         categoryCache = state.categoryCache
         nextPageTokens = state.nextPageTokens
         queryVariantIndices = state.queryVariantIndices
         activeSearchQueries = state.activeSearchQueries
         lastRefreshDates = state.lastRefreshDates
-        homeVideos = categoryCache[selectedCategory] ?? []
+
+        homeVideos = categoryCache[.forYou] ?? []
         playlists = DrowsePlaylistPersistence.loadPlaylists()
         customCategories = DrowseCustomCategoryPersistence.load()
 
@@ -160,6 +165,21 @@ final class DrowseStore: ObservableObject {
         Task {
             await loadCategoryFeed()
         }
+    }
+
+    // MARK: - Manual feed refresh
+
+    func refreshFeedFromPullToRefresh() async {
+        // SwiftUI can cancel its .refreshable task when the view's
+        // refresh lifecycle changes. This separate task is not
+        // automatically cancelled with the calling task.
+        let refreshTask = Task { @MainActor in
+            await loadCategoryFeed(forceNetwork: true)
+        }
+
+        // Keep the refresh indicator active until the actual
+        // feed refresh has finished.
+        await refreshTask.value
     }
 
     func selectCategory(_ category: SleepCategory) {
