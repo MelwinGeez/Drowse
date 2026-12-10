@@ -24,6 +24,26 @@ private struct FeedCardBlurModifier: AnimatableModifier {
     }
 }
 
+private struct CategoryPageBlurModifier: AnimatableModifier {
+    var blur: CGFloat
+    var opacity: Double
+
+    var animatableData: AnimatablePair<CGFloat, Double> {
+        get { AnimatablePair(blur, opacity) }
+        set {
+            blur = newValue.first
+            opacity = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: blur)
+            .opacity(opacity)
+            .scaleEffect(0.985 + (1 - opacity) * 0.015)
+    }
+}
+
 private extension AnyTransition {
     static var drowseFeedInsertion: AnyTransition {
         .modifier(
@@ -440,9 +460,20 @@ struct HomeFeedView: View {
                 }
             }
             .id(feedSelectionID)
-            .transition(.opacity)
+            .transition(
+                .modifier(
+                    active: CategoryPageBlurModifier(
+                        blur: 22,
+                        opacity: 0
+                    ),
+                    identity: CategoryPageBlurModifier(
+                        blur: 0,
+                        opacity: 1
+                    )
+                )
+            )
             .animation(
-                .easeInOut(duration: 0.32),
+                .easeInOut(duration: 0.48),
                 value: feedSelectionID
             )
             
