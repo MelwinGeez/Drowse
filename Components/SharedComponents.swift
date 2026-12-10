@@ -60,13 +60,6 @@ struct BottomNavigationBar: View {
                         y: barHeight / 2 - lensHeight / 2 - 12
                     )
                     .allowsHitTesting(false)
-                    .transition(
-                        .offset(y: 18)
-                            .combined(
-                                with: .scale(scale: 0.70, anchor: .bottom)
-                            )
-                            .combined(with: .opacity)
-                    )
                 }
             }
             .frame(width: barWidth, height: barHeight)
@@ -94,16 +87,11 @@ struct BottomNavigationBar: View {
             }
             // Important: don't clip the whole ZStack.
             // The magnifier needs to extend above the bar.
-            .contentShape(Capsule())
-            .simultaneousGesture(
+            .highPriorityGesture(
                 magnifierDragGesture(
                     totalWidth: barWidth,
                     tabWidth: tabWidth
                 )
-            )
-            .animation(
-                .spring(response: 0.17, dampingFraction: 0.76),
-                value: isMagnifying
             )
         }
         .frame(height: barHeight)

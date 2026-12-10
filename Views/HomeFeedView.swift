@@ -20,7 +20,6 @@ private struct FeedCardBlurModifier: AnimatableModifier {
         content
             .blur(radius: blur)
             .opacity(opacity)
-            .scaleEffect(0.985 + (1 - opacity) * 0.015)
     }
 }
 
@@ -68,15 +67,13 @@ struct HomeFeedView: View {
     @State private var showingSearch = false
     @State private var quoteIndex = DrowseQuote.dailyIndex
     @State private var quoteVisible = true
-    @State private var categoryFeedBlur: CGFloat = 0
-    @State private var categoryFeedOpacity: Double = 1
     
     var body: some View {
         Group {
             if #available(iOS 18.0, *) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 19) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 5) {
                             header
                             categorySelector
                         }
@@ -145,17 +142,6 @@ struct HomeFeedView: View {
         }
         .task {
             await rotateQuotes()
-        }
-        .onChange(of: feedSelectionID) { _, _ in
-            // Start the new category slightly blurred and transparent.
-            categoryFeedBlur = 22
-            categoryFeedOpacity = 0
-
-            // Bring it smoothly into focus.
-            withAnimation(.easeInOut(duration: 0.48)) {
-                categoryFeedBlur = 0
-                categoryFeedOpacity = 1
-            }
         }
     }
 
@@ -472,12 +458,9 @@ struct HomeFeedView: View {
                     }
                 }
             }
-            .id(feedSelectionID)
-            .modifier(
-                CategoryPageBlurModifier(
-                    blur: categoryFeedBlur,
-                    opacity: categoryFeedOpacity
-                )
+            .animation(
+                .easeInOut(duration: 0.42),
+                value: store.homeVideos.map(\.id)
             )
             
             if store.isLoadingMore {
