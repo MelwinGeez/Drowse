@@ -26,6 +26,7 @@ final class DrowseStore: ObservableObject {
     // MARK: - User activity
 
     @Published private(set) var historyVideos: [SleepVideo] = []
+    @Published private(set) var historyWatchDates: [String: Date] = [:]
     @Published private(set) var savedVideoIDs: Set<String> = []
     @Published private(set) var followedChannels: Set<String> = []
     @Published private(set) var likedVideoIDs: Set<String> = []
@@ -107,9 +108,10 @@ final class DrowseStore: ObservableObject {
 
     private func restoreSavedState() {
         let state = DrowsePersistence.load()
-
+        
         historyVideos = state.historyVideos
         savedVideoIDs = state.savedVideoIDs
+        historyWatchDates = state.historyWatchDates ?? [:]
         followedChannels = state.followedChannels
         likedVideoIDs = state.likedVideoIDs
         dislikedVideoIDs = state.dislikedVideoIDs
@@ -119,9 +121,7 @@ final class DrowseStore: ObservableObject {
         queryVariantIndices = state.queryVariantIndices
         activeSearchQueries = state.activeSearchQueries
         lastRefreshDates = state.lastRefreshDates
-
         homeVideos = categoryCache[selectedCategory] ?? []
-        
         playlists = DrowsePlaylistPersistence.loadPlaylists()
         customCategories = DrowseCustomCategoryPersistence.load()
 
@@ -142,6 +142,7 @@ final class DrowseStore: ObservableObject {
             followedChannels: followedChannels,
             likedVideoIDs: likedVideoIDs,
             dislikedVideoIDs: dislikedVideoIDs,
+            historyWatchDates: historyWatchDates,
             selectedCategory: selectedCategory,
             categoryCache: categoryCache,
             nextPageTokens: nextPageTokens,
@@ -359,6 +360,13 @@ final class DrowseStore: ObservableObject {
             }
 
             isLoadingFeed = false
+
+            // A cancelled request is not a feed error.
+            if error is CancellationError
+                || (error as? URLError)?.code == .cancelled {
+                feedStatusNote = nil
+                return
+            }
 
             if homeVideos.isEmpty {
                 feedStatusNote = error.localizedDescription
@@ -858,10 +866,21 @@ final class DrowseStore: ObservableObject {
             $0.youtubeID == video.youtubeID
         }
 
+        // Update the latest watch timestamp.
+        historyWatchDates[video.youtubeID] = Date()
+
         historyVideos.insert(video, at: 0)
 
         // Keep history at a reasonable size.
         if historyVideos.count > 200 {
+            let removedVideos = historyVideos.suffix(
+                from: 200
+            )
+
+            for removedVideo in removedVideos {
+                historyWatchDates[removedVideo.youtubeID] = nil
+            }
+
             historyVideos = Array(historyVideos.prefix(200))
         }
 
@@ -1056,7 +1075,7 @@ final class DrowseStore: ObservableObject {
         historyVideos.removeAll {
             $0.youtubeID == video.youtubeID
         }
-
+        historyWatchDates[video.youtubeID] = nil
         saveState()
     }
 
@@ -1175,6 +1194,7 @@ final class DrowseStore: ObservableObject {
 
     func clearHistory() {
         historyVideos.removeAll()
+        historyWatchDates.removeAll()
         saveState()
     }
 
@@ -1301,7 +1321,7 @@ final class DrowseStore: ObservableObject {
         followedChannels.removeAll()
         likedVideoIDs.removeAll()
         dislikedVideoIDs.removeAll()
-
+        historyWatchDates.removeAll()
         categoryCache.removeAll()
         nextPageTokens.removeAll()
         queryVariantIndices.removeAll()

@@ -4,12 +4,41 @@
 
 import SwiftUI
 
-// MARK: - History
-
 struct HistoryView: View {
     @ObservedObject var store: DrowseStore
 
+    @State private var previousScrollOffset: CGFloat = 0
+    @State private var isScrollingDown = false
+
     var body: some View {
+        Group {
+            if #available(iOS 18.0, *) {
+                historyScrollView
+                    .onScrollGeometryChange(
+                        for: CGFloat.self
+                    ) { geometry in
+                        geometry.contentOffset.y
+                    } action: { _, offset in
+                        let delta = offset - previousScrollOffset
+
+                        if abs(delta) > 0.8 {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                isScrollingDown = delta > 0
+                            }
+                        }
+
+                        previousScrollOffset = offset
+                    }
+            } else {
+                historyScrollView
+            }
+        }
+        .background {
+            DrowseAmbientBackground()
+        }
+    }
+
+    private var historyScrollView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 pageHeader
@@ -21,21 +50,73 @@ struct HistoryView: View {
                         message: "Videos you watch will appear here."
                     )
                 } else {
-                    ForEach(store.historyVideos) { video in
-                        LibraryVideoRow(
-                            video: video,
-                            store: store,
-                            showsHistoryRemoval: true
-                        )
-                    }
+                    historyList
                 }
             }
             .padding(18)
             .padding(.bottom, 110)
         }
-        .background {
-            DrowseAmbientBackground()
+    }
+
+    private var historyList: some View {
+        VStack(spacing: 19) {
+            ForEach(
+                Array(store.historyVideos.enumerated()),
+                id: \.element.id
+            ) { index, video in
+                VStack(alignment: .leading, spacing: 9) {
+                    timelineHeader(for: video)
+
+                    LibraryVideoRow(
+                        video: video,
+                        store: store,
+                        showsHistoryRemoval: true,
+                        isHistory: true
+                    )
+                    .rotationEffect(
+                        .degrees(
+                            isScrollingDown
+                                ? (index.isMultiple(of: 2) ? 0.3 : -0.3)
+                                : 0
+                        )
+                    )
+                    .offset(
+                        y: isScrollingDown ? 0.7 : 0
+                    )
+                    .animation(
+                        .easeInOut(duration: 0.16),
+                        value: isScrollingDown
+                    )
+                }
+            }
         }
+    }
+
+    private func timelineHeader(
+        for video: SleepVideo
+    ) -> some View {
+        HStack(spacing: 11) {
+            Text(
+                store.historyWatchDates[video.youtubeID]?.formatted(
+                    date: .abbreviated,
+                    time: .shortened
+                ) ?? "Date not recorded"
+            )
+            .font(
+                .system(
+                    size: 12,
+                    weight: .semibold,
+                    design: .rounded
+                )
+            )
+            .foregroundStyle(CozyTheme.warmAccent)
+            .fixedSize()
+
+            Rectangle()
+                .fill(CozyTheme.warmAccent.opacity(0.48))
+                .frame(height: 1)
+        }
+        .padding(.top, 3)
     }
 
     private var pageHeader: some View {
@@ -245,6 +326,7 @@ private struct LibraryVideoRow: View {
     let video: SleepVideo
     @ObservedObject var store: DrowseStore
     var showsHistoryRemoval = false
+    var isHistory = false
 
     @State private var showingHistoryRemovalConfirmation = false
 
@@ -263,7 +345,10 @@ private struct LibraryVideoRow: View {
                         .background(.black.opacity(0.45))
                         .clipShape(Circle())
                 }
-                .frame(width: 125, height: 82)
+                .frame(
+                    width: isHistory ? 150 : 125,
+                    height: isHistory ? 100 : 82
+                )
                 .clipShape(RoundedRectangle(cornerRadius: 11))
             }
             .buttonStyle(.plain)
@@ -315,7 +400,7 @@ private struct LibraryVideoRow: View {
                 .accessibilityLabel("History options")
             }
         }
-        .padding(10)
+        .padding(isHistory ? 12 : 10)
         .background(CozyTheme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 14))
     }

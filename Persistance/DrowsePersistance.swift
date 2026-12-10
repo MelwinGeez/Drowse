@@ -10,9 +10,8 @@ struct DrowseSavedState: Codable {
     var followedChannels: Set<String> = []
     var likedVideoIDs: Set<String> = []
     var dislikedVideoIDs: Set<String> = []
-
+    var historyWatchDates: [String: Date]? = nil
     var selectedCategory: SleepCategory = .forYou
-
     var categoryCache: [SleepCategory: [SleepVideo]] = [:]
     var nextPageTokens: [SleepCategory: String] = [:]
     var queryVariantIndices: [SleepCategory: Int] = [:]

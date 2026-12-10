@@ -34,7 +34,7 @@ struct BottomNavigationBar: View {
                             tabContent(
                                 tab,
                                 isMagnified: false,
-                                hideOriginalIcon: hoveredIconTab == tab
+                                hideOriginalContent: hoveredIconTab == tab
                             )
                                 .frame(maxWidth: .infinity)
                                 .frame(height: barHeight)
@@ -106,7 +106,7 @@ struct BottomNavigationBar: View {
     private func tabContent(
         _ tab: AppTab,
         isMagnified: Bool,
-        hideOriginalIcon: Bool = false
+        hideOriginalContent: Bool = false
     ) -> some View {
         VStack(spacing: 3) {
             Image(systemName: tab.icon)
@@ -116,13 +116,6 @@ struct BottomNavigationBar: View {
                         weight: .medium
                     )
                 )
-                .opacity(hideOriginalIcon ? 0 : 1)
-                .blur(radius: hideOriginalIcon ? 7 : 0)
-                .animation(
-                    .easeInOut(duration: 0.18),
-                    value: hideOriginalIcon
-                )
-
             Text(tab.rawValue)
                 .font(
                     .system(
@@ -139,6 +132,12 @@ struct BottomNavigationBar: View {
                 )
                 .frame(width: 17, height: 2)
         }
+        .opacity(hideOriginalContent ? 0 : 1)
+        .blur(radius: hideOriginalContent ? 5 : 0)
+        .animation(
+            .easeInOut(duration: 0.18),
+            value: hideOriginalContent
+        )
         .foregroundStyle(
             selectedTab == tab || magnifiedTab == tab
                 ? CozyTheme.warmAccent
@@ -161,7 +160,7 @@ struct BottomNavigationBar: View {
                     tabContent(
                         tab,
                         isMagnified: true,
-                        hideOriginalIcon: false
+                        hideOriginalContent: false
                     )
                         .frame(width: tabWidth, height: barHeight)
                 }
