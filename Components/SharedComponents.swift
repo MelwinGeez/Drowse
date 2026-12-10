@@ -11,19 +11,21 @@ struct BottomNavigationBar: View {
     @State private var isMagnifying = false
     @State private var magnifiedTab: AppTab?
     @State private var dragLocation: CGPoint?
-    @State private var hoveredIconTab: AppTab?
+    @State private var holdTask: Task<Void, Never>?
 
-    private let lensWidth: CGFloat = 88
+    private let lensWidth: CGFloat = 108
+    private let lensHeight: CGFloat = 68
     private let lensZoom: CGFloat = 1.2
     private let barHeight: CGFloat = 56
-    
+    private let holdDuration: UInt64 = 420_000_000
+
     var body: some View {
         GeometryReader { geometry in
             let barWidth = geometry.size.width
             let tabWidth = barWidth / CGFloat(AppTab.allCases.count)
 
             ZStack {
-                // The normal navigation buttons.
+                // Original navigation icons remain visible.
                 HStack(spacing: 0) {
                     ForEach(AppTab.allCases) { tab in
                         Button {
@@ -33,19 +35,18 @@ struct BottomNavigationBar: View {
                         } label: {
                             tabContent(
                                 tab,
-                                isMagnified: false,
-                                hideOriginalContent: hoveredIconTab == tab
+                                isMagnified: false
                             )
-                                .frame(maxWidth: .infinity)
-                                .frame(height: barHeight)
-                                .contentShape(Rectangle())
+                            .frame(maxWidth: .infinity)
+                            .frame(height: barHeight)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(isMagnifying)
                     }
                 }
 
-                // A moving lens that magnifies the content underneath it.
+                // The lens floats above the finger.
                 if let point = dragLocation, isMagnifying {
                     magnifierLens(
                         barWidth: barWidth,
@@ -57,10 +58,13 @@ struct BottomNavigationBar: View {
                             max(point.x, lensWidth / 2),
                             barWidth - lensWidth / 2
                         ),
-                        y: barHeight / 2
+                        y: point.y - lensHeight / 2 - 14
                     )
                     .allowsHitTesting(false)
-                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+                    .transition(
+                        .scale(scale: 0.85)
+                            .combined(with: .opacity)
+                    )
                 }
             }
             .frame(width: barWidth, height: barHeight)
@@ -86,7 +90,8 @@ struct BottomNavigationBar: View {
                         lineWidth: 0.8
                     )
             }
-            .clipShape(Capsule())
+            // Important: don't clip the whole ZStack.
+            // The magnifier needs to extend above the bar.
             .contentShape(Capsule())
             .simultaneousGesture(
                 scrubGesture(
@@ -105,8 +110,7 @@ struct BottomNavigationBar: View {
 
     private func tabContent(
         _ tab: AppTab,
-        isMagnified: Bool,
-        hideOriginalContent: Bool = false
+        isMagnified: Bool
     ) -> some View {
         VStack(spacing: 3) {
             Image(systemName: tab.icon)
@@ -116,6 +120,7 @@ struct BottomNavigationBar: View {
                         weight: .medium
                     )
                 )
+
             Text(tab.rawValue)
                 .font(
                     .system(
@@ -132,12 +137,6 @@ struct BottomNavigationBar: View {
                 )
                 .frame(width: 17, height: 2)
         }
-        .opacity(hideOriginalContent ? 0 : 1)
-        .blur(radius: hideOriginalContent ? 5 : 0)
-        .animation(
-            .easeInOut(duration: 0.18),
-            value: hideOriginalContent
-        )
         .foregroundStyle(
             selectedTab == tab || magnifiedTab == tab
                 ? CozyTheme.warmAccent
@@ -145,7 +144,7 @@ struct BottomNavigationBar: View {
         )
         .frame(maxWidth: .infinity)
     }
-    
+
     // MARK: - Magnifier
 
     private func magnifierLens(
@@ -154,15 +153,14 @@ struct BottomNavigationBar: View {
         point: CGPoint
     ) -> some View {
         ZStack {
-            // Enlarged copy of the navigation content.
+            // Enlarged copy of the navigation bar.
             HStack(spacing: 0) {
                 ForEach(AppTab.allCases) { tab in
                     tabContent(
                         tab,
-                        isMagnified: true,
-                        hideOriginalContent: false
+                        isMagnified: true
                     )
-                        .frame(width: tabWidth, height: barHeight)
+                    .frame(width: tabWidth, height: barHeight)
                 }
             }
             .frame(width: barWidth, height: barHeight)
@@ -170,12 +168,11 @@ struct BottomNavigationBar: View {
             .offset(
                 x: (barWidth / 2 - point.x) * lensZoom
             )
-            .frame(width: lensWidth, height: barHeight)
+            .frame(width: lensWidth, height: lensHeight)
             .clipped()
 
-            // Subtle glass finish, not another navigation bar.
             Capsule()
-                .fill(.ultraThinMaterial.opacity(0.16))
+                .fill(.ultraThinMaterial.opacity(0.18))
 
             Capsule()
                 .strokeBorder(
@@ -183,12 +180,13 @@ struct BottomNavigationBar: View {
                     lineWidth: 1.2
                 )
         }
-        .frame(width: lensWidth, height: barHeight)
+        .frame(width: lensWidth, height: lensHeight)
         .clipShape(Capsule())
+        .applyMagnifierGlass()
         .shadow(
             color: .black.opacity(0.25),
-            radius: 10,
-            y: 4
+            radius: 12,
+            y: 7
         )
     }
 
@@ -198,73 +196,85 @@ struct BottomNavigationBar: View {
         totalWidth: CGFloat,
         tabWidth: CGFloat
     ) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.225)
-            .sequenced(
-                before: DragGesture(minimumDistance: 0)
-            )
+        DragGesture(minimumDistance: 0)
             .onChanged { value in
-                guard case .second(true, let drag?) = value else {
-                    return
-                }
-
                 let location = CGPoint(
-                    x: min(max(drag.location.x, 0), totalWidth),
-                    y: drag.location.y
+                    x: min(max(value.location.x, 0), totalWidth),
+                    y: value.location.y
                 )
+
+                dragLocation = location
 
                 let index = min(
                     AppTab.allCases.count - 1,
                     max(0, Int(location.x / tabWidth))
                 )
 
-                // Update directly so the lens stays under the finger.
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
+                magnifiedTab = AppTab.allCases[index]
 
-                withTransaction(transaction) {
-                    isMagnifying = true
-                    dragLocation = location
-                    magnifiedTab = AppTab.allCases[index]
-                }
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    hoveredIconTab = AppTab.allCases[index]
+                // Start the hold timer immediately on touch-down.
+                // The lens appears even if the finger hasn't moved.
+                if holdTask == nil && !isMagnifying {
+                    holdTask = Task { @MainActor in
+                        try? await Task.sleep(
+                            nanoseconds: holdDuration
+                        )
+
+                        guard !Task.isCancelled else {
+                            return
+                        }
+
+                        withAnimation(
+                            .spring(
+                                response: 0.24,
+                                dampingFraction: 0.78
+                            )
+                        ) {
+                            isMagnifying = true
+                        }
+                    }
                 }
             }
             .onEnded { value in
-                guard
-                    case .second(true, let drag?) = value,
-                    isMagnifying
-                else {
-                    resetMagnifier()
-                    return
+                let destination = magnifiedTab
+                let shouldSelect = isMagnifying
+
+                holdTask?.cancel()
+                holdTask = nil
+
+                if shouldSelect, let destination {
+                    withAnimation(.easeInOut(duration: 0.32)) {
+                        onSelect(destination)
+                    }
                 }
 
-                let location = min(
-                    max(drag.location.x, 0),
-                    totalWidth
-                )
-
-                let index = min(
-                    AppTab.allCases.count - 1,
-                    max(0, Int(location / tabWidth))
-                )
-
-                let destination = AppTab.allCases[index]
-
-                withAnimation(.easeInOut(duration: 0.32)) {
-                    onSelect(destination)
-                    resetMagnifier()
-                }
+                resetMagnifier()
             }
     }
 
     private func resetMagnifier() {
-        isMagnifying = false
-        magnifiedTab = nil
-        dragLocation = nil
+        holdTask?.cancel()
+        holdTask = nil
 
-        withAnimation(.easeInOut(duration: 0.18)) {
-            hoveredIconTab = nil
+        withAnimation(.easeOut(duration: 0.18)) {
+            isMagnifying = false
+            magnifiedTab = nil
+            dragLocation = nil
         }
     }
 }
+
+private extension View {
+    @ViewBuilder
+    func applyMagnifierGlass() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(
+                .regular.interactive(),
+                in: Capsule()
+            )
+        } else {
+            self
+        }
+    }
+}
+

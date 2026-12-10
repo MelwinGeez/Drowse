@@ -37,6 +37,19 @@ private extension AnyTransition {
             )
         )
     }
+    
+    static var drowseCategoryChange: AnyTransition {
+        .asymmetric(
+            insertion: .modifier(
+                active: FeedCardBlurModifier(blur: 18, opacity: 0),
+                identity: FeedCardBlurModifier(blur: 0, opacity: 1)
+            ),
+            removal: .modifier(
+                active: FeedCardBlurModifier(blur: 14, opacity: 0),
+                identity: FeedCardBlurModifier(blur: 0, opacity: 1)
+            )
+        )
+    }
 }
 
 struct HomeFeedView: View {
@@ -59,7 +72,7 @@ struct HomeFeedView: View {
                             categorySelector
                         }
 
-                        feedContent
+                        animatedFeedContent
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 16)
@@ -109,7 +122,7 @@ struct HomeFeedView: View {
                             categorySelector
                         }
 
-                        feedContent
+                        animatedFeedContent
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 16)
@@ -443,6 +456,19 @@ struct HomeFeedView: View {
         }
     }
     
+    private var feedIdentity: String {
+        "\(store.selectedCategory.rawValue)-\(store.selectedCustomCategoryID?.uuidString ?? "standard")"
+    }
+    
+    private var animatedFeedContent: some View {
+         feedContent
+             .id(feedIdentity)
+             .transition(.drowseCategoryChange)
+             .animation(
+                 .easeInOut(duration: 0.58),
+                 value: feedIdentity
+             )
+     }
     
     private var emptyFeed: some View {
         VStack(spacing: 13) {
