@@ -14,86 +14,83 @@ struct HomeFeedView: View {
     @State private var quoteIndex = DrowseQuote.dailyIndex
     @State private var quoteVisible = true
     
-
     var body: some View {
         Group {
             if #available(iOS 18.0, *) {
-                ScrollViewReader { _ in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 8) {
-                            VStack(alignment: .leading, spacing: 19) {
-                                header
-                                categorySelector
-                            }
-
-                            feedContent
-                        }
-                        .padding(.horizontal, 18)
-                        .padding(.top, 16)
-                        .padding(.bottom, 30)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .id("homeFeedTop")
-                    }
-                    .refreshable {
-                        await store.loadCategoryFeed(forceNetwork: true)
-                    }
-                    .overlay(alignment: .top) {
-                        floatingCategoryBar
-                    }
-                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                        geometry.contentOffset.y
-                    } action: { _, offset in
-                        let currentOffset = max(0, offset)
-                        let scrollDelta = currentOffset - previousScrollOffset
-
-                        let shouldShowCategories = currentOffset > 155
-
-                        if shouldShowCategories != showFloatingCategories {
-                            withAnimation(.easeInOut(duration: 0.3)) {
-                                showFloatingCategories = shouldShowCategories
-                            }
-                        }
-
-                        // Hide the navigation bar when scrolling down.
-                        // Bring it back when scrolling up.
-                        if currentOffset < 30 {
-                            isBottomNavigationVisible = true
-                        } else if scrollDelta > 5 {
-                            isBottomNavigationVisible = false
-                        } else if scrollDelta < -5 {
-                            isBottomNavigationVisible = true
-                        }
-
-                        previousScrollOffset = currentOffset
-                    }
-                }
-            } else {
-                // Fallback for iOS versions before iOS 18.
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 13) {
+                    VStack(alignment: .leading, spacing: 8) {
                         VStack(alignment: .leading, spacing: 19) {
                             header
                             categorySelector
                         }
 
                         feedContent
-                            .padding(.top, 1)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 16)
+                    .padding(.bottom, 30)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .id("homeFeedTop")
+                }
+                .refreshable {
+                    print("[Drowse Refresh] Pull-to-refresh triggered")
+                    await store.loadCategoryFeed(forceNetwork: true)
+                }
+                // Attach geometry tracking before adding the floating
+                // horizontal category bar as an overlay.
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y
+                } action: { _, offset in
+                    let currentOffset = max(0, offset)
+                    let scrollDelta = currentOffset - previousScrollOffset
+
+                    let shouldShowCategories = currentOffset > 155
+
+                    if shouldShowCategories != showFloatingCategories {
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            showFloatingCategories = shouldShowCategories
+                        }
+                    }
+
+                    if currentOffset < 30 {
+                        isBottomNavigationVisible = true
+                    } else if scrollDelta > 5 {
+                        isBottomNavigationVisible = false
+                    } else if scrollDelta < -5 {
+                        isBottomNavigationVisible = true
+                    }
+
+                    previousScrollOffset = currentOffset
+                }
+                .overlay(alignment: .top) {
+                    floatingCategoryBar
+                }
+
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 19) {
+                            header
+                            categorySelector
+                        }
+
+                        feedContent
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 16)
                     .padding(.bottom, 30)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .refreshable {
+                    print("[Drowse Refresh] Pull-to-refresh triggered")
+                    await store.loadCategoryFeed(forceNetwork: true)
+                }
             }
-        }
-        .refreshable {
-            await store.loadCategoryFeed(forceNetwork: true)
         }
         .task {
             await rotateQuotes()
         }
     }
-
 
     // MARK: - Header
     

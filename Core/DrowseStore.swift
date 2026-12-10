@@ -212,6 +212,14 @@ final class DrowseStore: ObservableObject {
         }
         
         let category = selectedCategory
+        
+        print("""
+        [Drowse Refresh] START
+        Force network: \(forceNetwork)
+        Category: \(category.rawValue)
+        Cached videos: \(categoryCache[category]?.count ?? 0)
+        """)
+        
         let now = Date()
 
         let cachedVideos = categoryCache[category] ?? []
@@ -252,20 +260,23 @@ final class DrowseStore: ObservableObject {
             cacheIsFresh = false
         }
 
-        // Show cached videos immediately, then fill in missing metadata.
+        // Show cached videos immediately.
+        // A manual refresh should not wait for metadata enrichment.
         if !cachedVideos.isEmpty {
             homeVideos = cachedVideos
 
-            let enrichedVideos = await enrichCachedVideos(cachedVideos)
+            if !forceNetwork {
+                let enrichedVideos = await enrichCachedVideos(cachedVideos)
 
-            guard selectedCategory == category else {
-                return
+                guard selectedCategory == category else {
+                    return
+                }
+
+                homeVideos = enrichedVideos
+                categoryCache[category] = enrichedVideos
+
+                saveState()
             }
-
-            homeVideos = enrichedVideos
-            categoryCache[category] = enrichedVideos
-
-            saveState()
         }
 
         // Don't make another API request if the cache is still fresh,
@@ -299,6 +310,12 @@ final class DrowseStore: ObservableObject {
             let response = try await youtubeService.searchVideos(
                 query: query
             )
+
+            print("""
+            [Drowse Refresh] YouTube search returned
+            Query: \(query)
+            Raw results: \(response.items.count)
+            """)
 
             var feedItems = response.items
 
@@ -352,6 +369,12 @@ final class DrowseStore: ObservableObject {
                 from: feedItems,
                 category: category
             )
+            
+            print("""
+            [Drowse Refresh] Video conversion completed
+            Search items: \(feedItems.count)
+            Usable Drowse videos: \(videos.count)
+            """)
 
             // Keep already displayed videos out of the refreshed top section.
             let existingIDs = Set(
@@ -401,11 +424,19 @@ final class DrowseStore: ObservableObject {
             YouTube results: \(videos.count)
             New videos: \(freshVideos.count)
             Previously loaded: \(existingVideos.count)
-            """)
+            """
+            )
 
             saveState()
 
         } catch {
+
+            print("[Drowse Refresh] ERROR: \(error)")
+
+            guard activeFeedRequestID == requestID else {
+                return
+            }
+            
             guard activeFeedRequestID == requestID else {
                 return
             }
