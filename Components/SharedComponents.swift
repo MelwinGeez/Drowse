@@ -12,6 +12,8 @@ struct BottomNavigationBar: View {
     @State private var magnifiedTab: AppTab?
     @State private var dragLocation: CGPoint?
     @State private var touchStartLocation: CGPoint?
+    @State private var gestureStartedAt: TimeInterval?
+    @State private var didLogFirstMovement = false
 
     private let lensWidth: CGFloat = 108
     private let lensHeight: CGFloat = 68
@@ -192,6 +194,8 @@ struct BottomNavigationBar: View {
     ) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
+                let now = ProcessInfo.processInfo.systemUptime
+
                 let location = CGPoint(
                     x: min(max(value.location.x, 0), totalWidth),
                     y: barHeight / 2
@@ -200,20 +204,44 @@ struct BottomNavigationBar: View {
                 let isFirstTouch = touchStartLocation == nil
 
                 if isFirstTouch {
+                    gestureStartedAt = now
+                    didLogFirstMovement = false
                     touchStartLocation = location
+
+                    print("[LG] First gesture callback received")
                 }
 
                 dragLocation = location
 
-                // Activate immediately on touch-down.
                 if isFirstTouch {
                     activateMagnifier(
                         at: location,
                         tabWidth: tabWidth
                     )
+
+                    print("[LG] Magnifier activated")
                 }
 
-                // Update the selected icon as the finger moves.
+                // Log when the finger first moves more than 2 points.
+                if let start = touchStartLocation,
+                   !didLogFirstMovement {
+                    let distance = hypot(
+                        location.x - start.x,
+                        location.y - start.y
+                    )
+
+                    if distance > 2 {
+                        didLogFirstMovement = true
+
+                        if let startTime = gestureStartedAt {
+                            let elapsed = (now - startTime) * 1000
+                            print(
+                                "[LG] First movement: \(String(format: "%.1f", elapsed)) ms after callback"
+                            )
+                        }
+                    }
+                }
+
                 if isMagnifying {
                     let index = min(
                         AppTab.allCases.count - 1,
@@ -224,6 +252,16 @@ struct BottomNavigationBar: View {
                 }
             }
             .onEnded { _ in
+                if let startTime = gestureStartedAt {
+                    let elapsed = (
+                        ProcessInfo.processInfo.systemUptime - startTime
+                    ) * 1000
+
+                    print(
+                        "[LG] Gesture ended after \(String(format: "%.1f", elapsed)) ms"
+                    )
+                }
+
                 finishMagnifier()
             }
     }
@@ -256,13 +294,15 @@ struct BottomNavigationBar: View {
         magnifiedTab = AppTab.allCases[index]
     }
 
-    
     private func resetMagnifier() {
         withAnimation(.easeOut(duration: 0.18)) {
             isMagnifying = false
             magnifiedTab = nil
             dragLocation = nil
             touchStartLocation = nil
+
+            gestureStartedAt = nil
+            didLogFirstMovement = false
         }
     }
 }
