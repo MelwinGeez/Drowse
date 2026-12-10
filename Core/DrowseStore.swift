@@ -305,6 +305,13 @@ final class DrowseStore: ObservableObject {
 
         // Preserve the existing feed so refreshed results can be placed above it.
         let existingVideos = homeVideos
+        
+        print("""
+        [Drowse Refresh] REQUEST STARTING
+        Task cancelled: \(Task.isCancelled)
+        Request ID: \(requestID)
+        Category: \(category.rawValue)
+        """)
 
         do {
             let response = try await youtubeService.searchVideos(
@@ -352,8 +359,15 @@ final class DrowseStore: ObservableObject {
                     }
 
                 } catch {
-                    // Keep the normal For You feed if the extra search fails.
-                    print("Could not load initial gaming recommendations: \(error)")
+                    print("""
+                    [Drowse Refresh] REQUEST FAILED
+                    Error: \(error)
+                    Task cancelled: \(Task.isCancelled)
+                    Request ID: \(requestID)
+                    Still active: \(activeFeedRequestID == requestID)
+                    Selected category: \(selectedCategory.rawValue)
+                    Original category: \(category.rawValue)
+                    """)
                 }
             }
 
