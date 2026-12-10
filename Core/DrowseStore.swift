@@ -640,8 +640,9 @@ final class DrowseStore: ObservableObject {
                 category: category,
                 subtitleText: item.snippet.description ?? "",
                 accentSymbol: "moon.stars.fill",
-                description: item.snippet.description ?? "",
-                customThumbnailURL: thumbnailURL,
+                customThumbnailURL: thumbnailURL, description: videoMetadata?.description
+                ?? item.snippet.description
+                ?? "",
                 badgeText: category.rawValue,
                 durationSeconds: videoMetadata?.durationSeconds,
                 publishedAt: videoMetadata?.publishedAt,
@@ -791,7 +792,8 @@ final class DrowseStore: ObservableObject {
         let eligibleVideos = excludingShortFormVideos(videos)
 
         let videosNeedingMetadata = eligibleVideos.filter {
-            $0.durationSeconds == nil
+            $0.description.isEmpty
+            || $0.durationSeconds == nil
             || $0.publishedAt == nil
             || $0.channelID == nil
             || $0.channelThumbnailURL == nil
@@ -814,6 +816,9 @@ final class DrowseStore: ObservableObject {
                 }
 
                 var updated = video
+                
+                updated.description =
+                    details.description ?? updated.description
 
                 updated.durationSeconds =
                     details.durationSeconds ?? updated.durationSeconds

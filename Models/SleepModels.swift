@@ -186,10 +186,10 @@ struct SleepVideo: Identifiable, Hashable, Codable {
     let category: SleepCategory
     let subtitleText: String
     let accentSymbol: String
-    let description: String
     let customThumbnailURL: URL?
 
     // New optional metadata. Existing saved videos can decode without it.
+    var description: String
     var badgeText: String
     var durationSeconds: Int? = nil
     var publishedAt: Date? = nil

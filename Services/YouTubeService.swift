@@ -122,6 +122,7 @@ final class YouTubeService {
             let channelID = item.snippet.channelId
 
             result[item.id] = YouTubeVideoMetadata(
+                description: item.snippet.description,
                 durationSeconds: Self.durationInSeconds(
                     item.contentDetails.duration
                 ),

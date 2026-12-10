@@ -296,8 +296,14 @@ private struct LibraryVideoRow: View {
             }
             
             if showsHistoryRemoval {
-                Button {
-                    showingHistoryRemovalConfirmation = true
+                Menu {
+                    Button(
+                        "Remove from history",
+                        systemImage: "trash",
+                        role: .destructive
+                    ) {
+                        store.removeFromHistory(video)
+                    }
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 18, weight: .semibold))
@@ -305,25 +311,8 @@ private struct LibraryVideoRow: View {
                         .frame(width: 34, height: 38)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .menuStyle(.borderlessButton)
                 .accessibilityLabel("History options")
-                .confirmationDialog(
-                    "History options",
-                    isPresented: $showingHistoryRemovalConfirmation,
-                    titleVisibility: .hidden
-                ) {
-                    Button(
-                        "Remove from history",
-                        role: .destructive
-                    ) {
-                        store.removeFromHistory(video)
-                    }
-
-                    Button("Cancel", role: .cancel) {}
-                }
-                .presentationBackground(
-                    CozyTheme.elevatedSurface.opacity(0.98)
-                )
             }
         }
         .padding(10)

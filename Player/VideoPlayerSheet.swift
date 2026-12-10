@@ -325,23 +325,16 @@ struct VideoPlayerSheet: View {
                 )
             }
             
-            if isDescriptionExpanded {
-                Text(descriptionText)
-                    .font(.subheadline)
-                    .foregroundStyle(CozyTheme.textSecondary)
-                    .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .transition(
-                        .opacity.combined(with: .move(edge: .top))
-                    )
-            } else {
-                Text(descriptionText)
-                    .font(.subheadline)
-                    .foregroundStyle(CozyTheme.textSecondary)
-                    .lineSpacing(4)
-                    .lineLimit(4)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(descriptionText)
+                .font(.subheadline)
+                .foregroundStyle(CozyTheme.textSecondary)
+                .lineSpacing(4)
+                .lineLimit(isDescriptionExpanded ? nil : 4)
+                .fixedSize(horizontal: false, vertical: true)
+                .animation(
+                    .easeInOut(duration: 0.28),
+                    value: isDescriptionExpanded
+                )
         }
         .padding(15)
         .background(CozyTheme.surface)

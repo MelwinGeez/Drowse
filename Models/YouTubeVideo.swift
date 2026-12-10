@@ -64,6 +64,7 @@ struct YouTubeContentDetails: Decodable {
 }
 
 struct YouTubeVideoDetailSnippet: Decodable {
+    let description: String?
     let channelId: String?
     let publishedAt: String?
 }
@@ -86,6 +87,7 @@ struct YouTubeChannelSnippet: Decodable {
 // MARK: - Combined metadata
 
 struct YouTubeVideoMetadata {
+    let description: String?
     let durationSeconds: Int?
     let publishedAt: Date?
     let channelID: String?

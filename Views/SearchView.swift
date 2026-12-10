@@ -252,10 +252,9 @@ struct SearchView: View {
                     category: .forYou,
                     subtitleText: item.snippet.description ?? "",
                     accentSymbol: "magnifyingglass",
-                    description: item.snippet.description ?? "",
                     customThumbnailURL: thumbnail.flatMap {
                         URL(string: $0.url)
-                    },
+                    }, description: item.snippet.description ?? "",
                     badgeText: "Search"
                 )
             }
