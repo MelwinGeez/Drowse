@@ -364,9 +364,20 @@ final class DrowseStore: ObservableObject {
                 seenIDs.insert(video.youtubeID).inserted
             }
 
-            // Put newly discovered videos first, followed by the previous feed.
-            // This preserves older results for continued scrolling.
-            let mergedVideos = freshVideos + existingVideos
+            // Move the previous top videos further down the feed.
+            // This guarantees a visible refresh even when YouTube returns
+            // overlapping results.
+            let shiftCount = existingVideos.count > 1
+                ? min(8, max(1, existingVideos.count / 3))
+                : 0
+
+            let reorderedExistingVideos =
+                Array(existingVideos.dropFirst(shiftCount))
+                + Array(existingVideos.prefix(shiftCount))
+
+            // Genuinely unseen videos appear first.
+            // Previously visible videos remain available further down.
+            let mergedVideos = freshVideos + reorderedExistingVideos
 
             categoryCache[category] = mergedVideos
             nextPageTokens[category] = response.nextPageToken
@@ -377,12 +388,20 @@ final class DrowseStore: ObservableObject {
 
             if freshVideos.isEmpty && !existingVideos.isEmpty {
                 feedStatusNote =
-                    "No new videos found this time. Your existing feed is still here."
+                    "No new videos found this time. Your feed has been refreshed."
             } else {
                 feedStatusNote = mergedVideos.isEmpty
                     ? "No videos were found. Try another category."
                     : nil
             }
+
+            print("""
+            [Drowse Feed] Refresh completed
+            Query: \(query)
+            YouTube results: \(videos.count)
+            New videos: \(freshVideos.count)
+            Previously loaded: \(existingVideos.count)
+            """)
 
             saveState()
 

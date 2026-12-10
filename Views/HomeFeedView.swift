@@ -20,14 +20,13 @@ struct HomeFeedView: View {
             if #available(iOS 18.0, *) {
                 ScrollViewReader { _ in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 13) {
+                        VStack(alignment: .leading, spacing: 8) {
                             VStack(alignment: .leading, spacing: 19) {
                                 header
                                 categorySelector
                             }
 
                             feedContent
-                                .padding(.top, 1)
                         }
                         .padding(.horizontal, 18)
                         .padding(.top, 16)
@@ -86,6 +85,9 @@ struct HomeFeedView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+        }
+        .refreshable {
+            await store.loadCategoryFeed(forceNetwork: true)
         }
         .task {
             await rotateQuotes()
