@@ -350,18 +350,7 @@ struct HomeFeedView: View {
     private var animatedFeedContent: some View {
         feedContent
             .id(feedSelectionID)
-            .transition(
-                .modifier(
-                    active: CategoryPageBlurModifier(
-                        blur: 9,
-                        opacity: 0
-                    ),
-                    identity: CategoryPageBlurModifier(
-                        blur: 0,
-                        opacity: 1
-                    )
-                )
-            )
+            .transition(.opacity)
     }
 
         @ViewBuilder
