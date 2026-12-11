@@ -108,14 +108,7 @@ struct ContentView: View {
                     .zIndex(5)
                 }
             }
-            .blur(radius: isSearchPresented ? 13 : 0)
-            .scaleEffect(isSearchPresented ? 0.965 : 1)
-            .opacity(isSearchPresented ? 0.84 : 1)
-            .animation(
-                .easeInOut(duration: 0.38),
-                value: isSearchPresented
-            )
-            // Keep the app full-screen while it softly blurs behind Search.
+            // Keep the home screen full-size; only soften it behind Search.
             .blur(radius: isSearchPresented ? 14 : 0)
             .opacity(isSearchPresented ? 0.72 : 1)
             .allowsHitTesting(!isSearchPresented)
@@ -130,7 +123,7 @@ struct ContentView: View {
                 SearchView(
                     store: store,
                     onDismiss: {
-                        withAnimation(.easeInOut(duration: 0.35)) {
+                        withAnimation(.easeInOut(duration: 0.8)) {
                             isSearchPresented = false
                         }
                     }
