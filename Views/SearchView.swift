@@ -555,7 +555,6 @@ struct SearchView: View {
 
         searchTask?.cancel()
         searchFocused = false
-        previewTask?.cancel()
 
         withAnimation(.easeInOut(duration: 0.55)) {
             hasSubmittedSearch = true
@@ -691,7 +690,7 @@ struct SearchView: View {
 private struct StarrySearchBackground: View {
     var body: some View {
         ZStack {
-            Color(red: 5 / 255, green: 6 / 255, blue: 8 / 255)
+            Color(red: 5.0 / 255.0, green: 6.0 / 255.0, blue: 8.0 / 255.0)
 
             RadialGradient(
                 colors: [
