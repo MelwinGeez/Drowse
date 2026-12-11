@@ -19,6 +19,7 @@ struct SearchView: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var previewTask: Task<Void, Never>?
     @State private var suggestionTask: Task<Void, Never>?
+    @State private var focusTask: Task<Void, Never>?
 
     @State private var isPreviewBlurred = true
     @State private var suggestionIndex = 0
@@ -75,7 +76,8 @@ struct SearchView: View {
         .onAppear {
             startSuggestionRotation()
 
-            Task {
+            focusTask?.cancel()
+            focusTask = Task {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled else { return }
                 searchFocused = true
@@ -103,6 +105,8 @@ struct SearchView: View {
             searchTask?.cancel()
             previewTask?.cancel()
             suggestionTask?.cancel()
+            focusTask?.cancel()
+            searchFocused = false
         }
     }
 
@@ -167,6 +171,7 @@ struct SearchView: View {
     private func dismissSearch() {
         searchTask?.cancel()
         previewTask?.cancel()
+        focusTask?.cancel()
         searchFocused = false
         onDismiss()
     }
