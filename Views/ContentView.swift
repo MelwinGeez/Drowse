@@ -123,7 +123,8 @@ struct ContentView: View {
                         }
                     }
                 )
-                .transition(.opacity)
+                .compositingGroup()
+                .transition(.opacity.animation(.easeInOut(duration: 0.8)))
                 .zIndex(20)
             }
         }
