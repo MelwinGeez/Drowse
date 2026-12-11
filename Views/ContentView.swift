@@ -115,8 +115,14 @@ struct ContentView: View {
                 .easeInOut(duration: 0.38),
                 value: isSearchPresented
             )
-            // Blur and zoom the entire app interface together.
+            // Keep the app full-screen while it softly blurs behind Search.
+            .blur(radius: isSearchPresented ? 14 : 0)
+            .opacity(isSearchPresented ? 0.72 : 1)
             .allowsHitTesting(!isSearchPresented)
+            .animation(
+                .easeInOut(duration: 0.8),
+                value: isSearchPresented
+            )
 
             // MARK: - Spotlight-style search overlay
 
@@ -129,14 +135,12 @@ struct ContentView: View {
                         }
                     }
                 )
-                .transition(
-                    .opacity.combined(with: .scale(scale: 1.025))
-                )
+                .transition(.opacity)
                 .zIndex(20)
             }
         }
         .animation(
-            .easeInOut(duration: 0.4),
+            .easeInOut(duration: 0.8),
             value: isSearchPresented
         )
 

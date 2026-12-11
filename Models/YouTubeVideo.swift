@@ -27,6 +27,134 @@ struct YouTubeSnippet: Decodable {
     let channelId: String?
     let publishedAt: String?
     let thumbnails: YouTubeThumbnails
+
+    enum CodingKeys: String, CodingKey {
+        case title
+        case description
+        case channelTitle
+        case channelId
+        case publishedAt
+        case thumbnails
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        title = try container.decode(String.self, forKey: .title)
+            .decodingHTMLEntities
+
+        description = try container.decodeIfPresent(
+            String.self,
+            forKey: .description
+        )?.decodingHTMLEntities
+
+        channelTitle = try container.decode(
+            String.self,
+            forKey: .channelTitle
+        ).decodingHTMLEntities
+
+        channelId = try container.decodeIfPresent(
+            String.self,
+            forKey: .channelId
+        )
+
+        publishedAt = try container.decodeIfPresent(
+            String.self,
+            forKey: .publishedAt
+        )
+
+        thumbnails = try container.decode(
+            YouTubeThumbnails.self,
+            forKey: .thumbnails
+        )
+    }
+}
+
+// MARK: - HTML entity decoding
+
+private extension String {
+    var decodingHTMLEntities: String {
+        var result = self
+
+        let namedEntities: [(String, String)] = [
+            ("&amp;", "&"),
+            ("&quot;", "\""),
+            ("&apos;", "'"),
+            ("&#39;", "'"),
+            ("&lt;", "<"),
+            ("&gt;", ">"),
+            ("&nbsp;", " ")
+        ]
+
+        // Decode twice to handle accidentally double-encoded text.
+        for _ in 0..<2 {
+            for (entity, replacement) in namedEntities {
+                result = result.replacingOccurrences(
+                    of: entity,
+                    with: replacement
+                )
+            }
+
+            let pattern = #"&#(?:x([0-9A-Fa-f]+)|([0-9]+));"#
+
+            guard let regex = try? NSRegularExpression(
+                pattern: pattern
+            ) else {
+                continue
+            }
+
+            let matches = regex.matches(
+                in: result,
+                range: NSRange(
+                    result.startIndex..<result.endIndex,
+                    in: result
+                )
+            )
+
+            for match in matches.reversed() {
+                let hexRange = Range(
+                    match.range(at: 1),
+                    in: result
+                )
+
+                let decimalRange = Range(
+                    match.range(at: 2),
+                    in: result
+                )
+
+                let value: UInt32?
+
+                if let hexRange {
+                    value = UInt32(
+                        result[hexRange],
+                        radix: 16
+                    )
+                } else if let decimalRange {
+                    value = UInt32(result[decimalRange])
+                } else {
+                    value = nil
+                }
+
+                guard
+                    let value,
+                    let scalar = UnicodeScalar(value),
+                    let replacementRange = Range(
+                        match.range,
+                        in: result
+                    )
+                else {
+                    continue
+                }
+
+                result.replaceSubrange(
+                    replacementRange,
+                    with: String(scalar)
+                )
+            }
+        }
+
+        return result
+    }
 }
 
 // MARK: - Thumbnails
