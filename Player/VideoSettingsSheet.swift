@@ -17,6 +17,7 @@ struct VideoSettingsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 25) {
                     timerSection
+                    feedDurationSection
                     volumeSection
                     fadeSection
                 }
@@ -88,6 +89,71 @@ struct VideoSettingsSheet: View {
                     .font(.subheadline)
             }
             .disabled(store.sleepMinutesRemaining == 0)
+        }
+        .padding(16)
+        .background(CozyTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 17))
+    }
+
+    // MARK: - Feed duration preference
+
+    private var feedDurationSection: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Label("Feed preferences", systemImage: "hourglass")
+                .font(.headline)
+                .foregroundStyle(CozyTheme.textPrimary)
+
+            Text("Choose the maximum video length shown in your Home feed. Searches with an explicit duration can go beyond this limit.")
+                .font(.caption)
+                .foregroundStyle(CozyTheme.textSecondary)
+
+            let options: [(String, Int)] = [
+                ("15 minutes", 15 * 60),
+                ("30 minutes", 30 * 60),
+                ("45 minutes", 45 * 60),
+                ("1 hour", 60 * 60),
+                ("2 hours", 2 * 60 * 60),
+                ("4 hours", 4 * 60 * 60),
+                ("8 hours", 8 * 60 * 60),
+                ("Unlimited", 0)
+            ]
+
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible()),
+                    GridItem(.flexible())
+                ],
+                spacing: 9
+            ) {
+                ForEach(options, id: \.1) { option in
+                    let selected = store.maximumFeedDurationSeconds == option.1
+                    Button {
+                        store.maximumFeedDurationSeconds = option.1
+                    } label: {
+                        HStack {
+                            Text(option.0)
+                            Spacer(minLength: 3)
+                            if selected {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(
+                            selected ? CozyTheme.warmAccent : CozyTheme.textPrimary
+                        )
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 11)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            selected
+                                ? CozyTheme.warmAccent.opacity(0.13)
+                                : CozyTheme.elevatedSurface
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
         .padding(16)
         .background(CozyTheme.surface)
