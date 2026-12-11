@@ -450,7 +450,8 @@ struct HomeFeedView: View {
                 ForEach(store.homeVideos) { video in
                     VideoFeedCard(
                         video: video,
-                        store: store
+                        store: store,
+                        isSearchPresented: isSearchPresented
                     )
                     .transition(
                         .asymmetric(
@@ -545,6 +546,7 @@ struct HomeFeedView: View {
         let video: SleepVideo
         @ObservedObject var store: DrowseStore
         
+        let isSearchPresented: Bool
         private let thumbnailCornerRadius: CGFloat = 15
         
         private var channelAvatar: some View {
@@ -708,8 +710,14 @@ struct HomeFeedView: View {
             .contentShape(
                 RoundedRectangle(cornerRadius: thumbnailCornerRadius)
             )
+            .blur(radius: isSearchPresented ? 7 : 0)
+            .opacity(isSearchPresented ? 0.35 : 1)
+            .scaleEffect(isSearchPresented ? 0.96 : 1)
+            .animation(
+                .easeInOut(duration: 0.4),
+                value: isSearchPresented
+            )
         }
-        
         
         @ViewBuilder
         private var thumbnail: some View {

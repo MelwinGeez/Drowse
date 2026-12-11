@@ -109,8 +109,6 @@ struct ContentView: View {
                 }
             }
             // Blur and zoom the entire app interface together.
-            .blur(radius: isSearchPresented ? 24 : 0)
-            .scaleEffect(isSearchPresented ? 0.94 : 1)
             .allowsHitTesting(!isSearchPresented)
 
             // MARK: - Spotlight-style search overlay
