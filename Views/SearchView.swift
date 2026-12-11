@@ -732,9 +732,9 @@ private struct TwinklingStars: View {
                                 size.height * 0.18
                             ))
                             let x = centerX + horizontalDrift
-                                + cos(angle) * radius
+                                + CGFloat(cos(angle)) * radius
                             let y = centerY
-                                + sin(angle) * radius * 0.56
+                                + CGFloat(sin(angle)) * radius * 0.56
                             if step == 0 {
                                 spiral.move(to: CGPoint(x: x, y: y))
                             } else {
