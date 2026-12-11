@@ -302,13 +302,16 @@ final class DrowseStore: ObservableObject {
             cacheIsFresh = false
         }
 
-        // Show cached videos immediately.
+        // Show cached videos immediately, but honour the current duration cap.
         // A manual refresh should not wait for metadata enrichment.
         if !cachedVideos.isEmpty {
-            homeVideos = cachedVideos
+            homeVideos = balanceVideoDurations(
+                cachedVideos,
+                category: category
+            )
 
             if !forceNetwork {
-                let enrichedVideos = await enrichCachedVideos(cachedVideos)
+                let enrichedVideos = await enrichCachedVideos(homeVideos)
 
                 guard selectedCategory == category else {
                     return
@@ -540,7 +543,10 @@ final class DrowseStore: ObservableObject {
         let cachedVideos = customCategoryCache[id] ?? []
 
         if !cachedVideos.isEmpty {
-            homeVideos = cachedVideos
+            homeVideos = balanceVideoDurations(
+                cachedVideos,
+                category: .forYou
+            )
         }
 
         let lastRefresh = customCategoryLastRefreshDates[id]
@@ -921,7 +927,10 @@ final class DrowseStore: ObservableObject {
         }
 
         guard !videosNeedingMetadata.isEmpty else {
-            return eligibleVideos
+            return balanceVideoDurations(
+                eligibleVideos,
+                category: selectedCategory
+            )
         }
 
         let ids = videosNeedingMetadata.map(\.youtubeID)
@@ -957,11 +966,17 @@ final class DrowseStore: ObservableObject {
             }
 
             // Filter again now that missing durations have been retrieved.
-            return excludingShortFormVideos(enrichedVideos)
+            return balanceVideoDurations(
+                excludingShortFormVideos(enrichedVideos),
+                category: selectedCategory
+            )
 
         } catch {
             print("Could not update cached video metadata: \(error)")
-            return eligibleVideos
+            return balanceVideoDurations(
+                eligibleVideos,
+                category: selectedCategory
+            )
         }
     }
 
