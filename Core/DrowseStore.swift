@@ -51,21 +51,25 @@ final class DrowseStore: ObservableObject {
 
     // Maximum length for videos in the regular feeds. Zero means unlimited.
     @Published var maximumFeedDurationSeconds: Int = {
-        let saved = UserDefaults.standard.integer(
+        if let saved = UserDefaults.standard.object(
             forKey: "Drowse.MaximumFeedDurationSeconds"
-        )
-        return saved == 0
-            ? 30 * 60
-            : saved
+        ) as? Int {
+            return saved
+        }
+        return 30 * 60
     }() {
         didSet {
             UserDefaults.standard.set(
                 maximumFeedDurationSeconds,
                 forKey: "Drowse.MaximumFeedDurationSeconds"
             )
-            applyFeedDurationLimitToCurrentVideos()
+            // Re-fetch so raising the limit can discover longer videos too.
+            Task { @MainActor in
+                await loadCategoryFeed(forceNetwork: true)
+            }
         }
     }
+
     @Published var blackoutWhenTimerEnds = true
 
     @Published private(set) var isFadingToBlack = false
@@ -446,9 +450,14 @@ final class DrowseStore: ObservableObject {
                 ? min(8, max(1, existingVideos.count / 3))
                 : 0
 
+            let eligibleExistingVideos = balanceVideoDurations(
+                existingVideos,
+                category: category
+            )
+
             let reorderedExistingVideos =
-                Array(existingVideos.dropFirst(shiftCount))
-                + Array(existingVideos.prefix(shiftCount))
+                Array(eligibleExistingVideos.dropFirst(shiftCount))
+                + Array(eligibleExistingVideos.prefix(shiftCount))
 
             // Genuinely unseen videos appear first.
             // Previously visible videos remain available further down.
@@ -895,21 +904,6 @@ final class DrowseStore: ObservableObject {
 
         result.append(contentsOf: unknownVideos)
         return result
-    }
-
-    private func applyFeedDurationLimitToCurrentVideos() {
-        let filtered = balanceVideoDurations(
-            homeVideos,
-            category: selectedCategory
-        )
-        homeVideos = filtered
-
-        if let customID = selectedCustomCategoryID {
-            customCategoryCache[customID] = filtered
-        } else {
-            categoryCache[selectedCategory] = filtered
-        }
-        saveState()
     }
 
     private func enrichCachedVideos(
