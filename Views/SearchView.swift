@@ -17,7 +17,6 @@ struct SearchView: View {
     @State private var errorMessage: String?
 
     @State private var searchTask: Task<Void, Never>?
-    @State private var previewTask: Task<Void, Never>?
     @State private var suggestionTask: Task<Void, Never>?
     @State private var focusTask: Task<Void, Never>?
 
@@ -26,7 +25,6 @@ struct SearchView: View {
     @State private var isLoadingMoreResults = false
     @State private var isResultsRevealed = false
 
-    @State private var isPreviewBlurred = true
     @State private var suggestionIndex = 0
     @State private var suggestionVisible = true
 
@@ -90,27 +88,8 @@ struct SearchView: View {
                 searchFocused = true
             }
         }
-        .onChange(of: searchText) { _, newValue in
-            guard !hasSubmittedSearch else { return }
-
-            isPreviewBlurred = true
-            previewTask?.cancel()
-
-            guard !newValue.isEmpty else { return }
-
-            previewTask = Task {
-                try? await Task.sleep(for: .milliseconds(550))
-
-                guard !Task.isCancelled else { return }
-
-                withAnimation(.easeOut(duration: 0.85)) {
-                    isPreviewBlurred = false
-                }
-            }
-        }
         .onDisappear {
             searchTask?.cancel()
-            previewTask?.cancel()
             suggestionTask?.cancel()
             focusTask?.cancel()
             searchFocused = false
@@ -177,7 +156,6 @@ struct SearchView: View {
 
     private func dismissSearch() {
         searchTask?.cancel()
-        previewTask?.cancel()
         focusTask?.cancel()
         searchFocused = false
         onDismiss()
