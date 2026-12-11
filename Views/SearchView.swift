@@ -601,6 +601,7 @@ struct SearchView: View {
             errorMessage = error.localizedDescription
         }
     }
+
     private static func requestedDurationSeconds(in query: String) -> Int? {
         let pattern = #"(?i)(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
@@ -667,7 +668,7 @@ private struct TwinklingStars: View {
                 // Slow, painterly horizontal spiral bands inspired by Starry Night.
                 for band in 0..<5 {
                     let phase = time * 0.035 + Double(band) * 1.15
-                    let yBase = size.height * (0.22 + Double(band) * 0.135)
+                    let yBase = size.height * CGFloat(0.22 + Double(band) * 0.135)
                     let drift = CGFloat(sin(phase)) * size.width * 0.13
                     var swirl = Path()
                     for step in 0...90 {
