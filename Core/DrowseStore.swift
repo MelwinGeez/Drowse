@@ -149,7 +149,10 @@ final class DrowseStore: ObservableObject {
         activeSearchQueries = state.activeSearchQueries
         lastRefreshDates = state.lastRefreshDates
 
-        homeVideos = categoryCache[.forYou] ?? []
+        homeVideos = balanceVideoDurations(
+            categoryCache[.forYou] ?? [],
+            category: .forYou
+        )
         playlists = DrowsePlaylistPersistence.loadPlaylists()
         customCategories = DrowseCustomCategoryPersistence.load()
 
@@ -217,7 +220,10 @@ final class DrowseStore: ObservableObject {
         selectedCustomCategoryID = nil
         selectedCategory = category
 
-        homeVideos = categoryCache[category] ?? []
+        homeVideos = balanceVideoDurations(
+            categoryCache[category] ?? [],
+            category: category
+        )
         feedStatusNote = nil
 
         saveState()
@@ -237,7 +243,10 @@ final class DrowseStore: ObservableObject {
         selectedCustomCategoryID = category.id
         selectedCategory = .forYou
 
-        homeVideos = customCategoryCache[category.id] ?? []
+        homeVideos = balanceVideoDurations(
+            customCategoryCache[category.id] ?? [],
+            category: .forYou
+        )
         feedStatusNote = nil
 
         Task {
