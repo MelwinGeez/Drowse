@@ -25,7 +25,6 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             // MARK: - Main app interface
-
             ZStack {
                 CozyTheme.background
                     .ignoresSafeArea()
@@ -69,7 +68,6 @@ struct ContentView: View {
                 )
 
                 // MARK: - Fade to Black
-
                 if store.isFadingToBlack || store.isScreenBlackedOut {
                     Color.black
                         .ignoresSafeArea()
@@ -81,10 +79,8 @@ struct ContentView: View {
                 }
 
                 // MARK: - Independent floating mini-player
-
                 if store.isMiniPlayerVisible,
                    let video = store.activeVideo {
-
                     GeometryReader { geometry in
                         MiniPlayerView(
                             video: video,
@@ -108,7 +104,7 @@ struct ContentView: View {
                     .zIndex(5)
                 }
             }
-            // Keep the home screen full-size; only soften it behind Search.
+            // Blur the complete app interface behind Search.
             .blur(radius: isSearchPresented ? 14 : 0)
             .opacity(isSearchPresented ? 0.72 : 1)
             .allowsHitTesting(!isSearchPresented)
@@ -118,7 +114,6 @@ struct ContentView: View {
             )
 
             // MARK: - Spotlight-style search overlay
-
             if isSearchPresented {
                 SearchView(
                     store: store,
@@ -132,13 +127,7 @@ struct ContentView: View {
                 .zIndex(20)
             }
         }
-        .animation(
-            .easeInOut(duration: 0.8),
-            value: isSearchPresented
-        )
-
         // MARK: - Bottom navigation
-
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BottomNavigationBar(
                 selectedTab: store.selectedTab,
@@ -169,7 +158,6 @@ struct ContentView: View {
         }
 
         // MARK: - State changes
-
         .onChange(of: store.selectedTab) { _, _ in
             withAnimation(.easeInOut(duration: 0.3)) {
                 showFloatingCategories = false
@@ -183,7 +171,6 @@ struct ContentView: View {
         )
 
         // MARK: - Full-screen video player
-
         .fullScreenCover(
             isPresented: Binding(
                 get: { store.isPlayerExpanded },
