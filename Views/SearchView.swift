@@ -153,171 +153,176 @@ struct SearchView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 19)
+        .padding(.horizontal, 20)
         .frame(height: 62)
         .background {
-            RoundedRectangle(cornerRadius: 22)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22)
-                        .fill(CozyTheme.surface.opacity(0.52))
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22)
-                        .strokeBorder(
-                            CozyTheme.warmAccent.opacity(0.32),
-                            lineWidth: 1
-                        )
-                }
+            RoundedRectangle(cornerRadius: 24)
+                .fill(.clear)
+                .modifier(AdaptiveSearchBarGlass())
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 24)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.45),
+                            Color.white.opacity(0.06),
+                            CozyTheme.warmAccent.opacity(0.35)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
         }
         .shadow(
-            color: CozyTheme.warmAccent.opacity(0.10),
-            radius: 25,
-            y: 7
+            color: CozyTheme.warmAccent.opacity(0.13),
+            radius: 28,
+            y: 8
         )
+    }
+
+    private struct AdaptiveSearchBarGlass: ViewModifier {
+        func body(content: Content) -> some View {
+            if #available(iOS 26.0, *) {
+                content
+                    .glassEffect(
+                        .regular.interactive(),
+                        in: .rect(cornerRadius: 24)
+                    )
+            } else {
+                content
+                    .background(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 24)
+                            .fill(CozyTheme.surface.opacity(0.58))
+                    }
+            }
+        }
     }
 
     // MARK: - Discovery bubbles
 
     private func discoveryLayout(in size: CGSize) -> some View {
-        let centerX = size.width / 2
-        let bubbleY = size.height * 0.255
-        let categoryY = size.height * 0.68
-
-        return ZStack {
-            // Fine connecting lines, behind the bubbles.
+        ZStack {
+            // Fine connections between the main category and its suggestions.
             Canvas { context, canvasSize in
-                let categoryPoint = CGPoint(
-                    x: centerX,
-                    y: categoryY
+                let category = CGPoint(
+                    x: canvasSize.width * 0.50,
+                    y: canvasSize.height * 0.19
                 )
 
-                let bubblePoints = [
-                    CGPoint(x: centerX - canvasSize.width * 0.30, y: bubbleY),
-                    CGPoint(x: centerX, y: bubbleY - 15),
-                    CGPoint(x: centerX + canvasSize.width * 0.30, y: bubbleY)
+                let suggestions = [
+                    CGPoint(x: canvasSize.width * 0.19, y: canvasSize.height * 0.35),
+                    CGPoint(x: canvasSize.width * 0.81, y: canvasSize.height * 0.34),
+                    CGPoint(x: canvasSize.width * 0.55, y: canvasSize.height * 0.70)
                 ]
 
-                for point in bubblePoints {
+                for point in suggestions {
                     var path = Path()
-                    path.move(to: point)
-                    path.addLine(to: categoryPoint)
+                    path.move(to: category)
+                    path.addLine(to: point)
 
                     context.stroke(
                         path,
-                        with: .color(CozyTheme.warmAccent.opacity(0.20)),
+                        with: .linearGradient(
+                            Gradient(colors: [
+                                CozyTheme.warmAccent.opacity(0.04),
+                                CozyTheme.warmAccent.opacity(0.34),
+                                Color.white.opacity(0.12)
+                            ]),
+                            startPoint: category,
+                            endPoint: point
+                        ),
                         style: StrokeStyle(
-                            lineWidth: 1,
+                            lineWidth: 1.1,
                             lineCap: .round
                         )
                     )
                 }
-
-                // Small central connection point.
-                let dot = CGRect(
-                    x: centerX - 3,
-                    y: categoryY - 3,
-                    width: 6,
-                    height: 6
-                )
-
-                context.fill(
-                    Path(ellipseIn: dot),
-                    with: .color(CozyTheme.warmAccent.opacity(0.65))
-                )
             }
 
-            HStack(spacing: 8) {
-                FloatingSearchBubble(
-                    title: "GAMING",
-                    suggestions: [
-                        "Cozy gaming",
-                        "No commentary",
-                        "Longplay",
-                        "Relaxing gameplay"
-                    ],
-                    width: size.width * 0.29
-                ) { suggestion in
-                    selectSuggestion(suggestion)
-                }
+            // Four independent glass bubbles.
+            bubbleCluster(in: size)
 
-                FloatingSearchBubble(
-                    title: "RAIN",
-                    suggestions: [
-                        "Rain on windows",
-                        "Gentle thunder",
-                        "Cabin rain",
-                        "Night rainfall"
-                    ],
-                    width: size.width * 0.29
-                ) { suggestion in
-                    selectSuggestion(suggestion)
-                }
-
-                FloatingSearchBubble(
-                    title: "STORIES",
-                    suggestions: [
-                        "Sleep stories",
-                        "Space journeys",
-                        "Soft narration",
-                        "Bedtime tales"
-                    ],
-                    width: size.width * 0.29
-                ) { suggestion in
-                    selectSuggestion(suggestion)
-                }
-            }
-            .position(x: centerX, y: bubbleY)
-
-            // Main category bubble.
-            Button {
-                selectSuggestion("Relaxing videos for sleep")
-            } label: {
-                HStack(spacing: 9) {
-                    Image(systemName: "moon.stars.fill")
-                        .font(.system(size: 15))
-
-                    Text("EXPLORE")
-                        .font(.system(size: 12, weight: .semibold))
-                        .tracking(2)
-                }
-                .foregroundStyle(CozyTheme.textPrimary)
-                .padding(.horizontal, 27)
-                .frame(height: 53)
-                .background {
-                    Capsule()
-                        .fill(.ultraThinMaterial)
-                        .overlay {
-                            Capsule()
-                                .fill(CozyTheme.surface.opacity(0.65))
-                        }
-                        .overlay {
-                            Capsule()
-                                .strokeBorder(
-                                    CozyTheme.warmAccent.opacity(0.38),
-                                    lineWidth: 1
-                                )
-                        }
-                }
-                .shadow(
-                    color: CozyTheme.warmAccent.opacity(0.12),
-                    radius: 18,
-                    y: 5
-                )
-            }
-            .buttonStyle(.plain)
-            .position(x: centerX, y: categoryY)
-
-            Text("A little inspiration for tonight")
-                .font(.system(size: 12))
-                .foregroundStyle(CozyTheme.textSecondary.opacity(0.75))
+            Text("Find your atmosphere")
+                .font(.system(size: 11, weight: .medium))
+                .tracking(1.1)
+                .foregroundStyle(CozyTheme.textSecondary.opacity(0.55))
                 .position(
-                    x: centerX,
-                    y: categoryY + 53
+                    x: size.width / 2,
+                    y: size.height * 0.81
                 )
         }
         .frame(width: size.width, height: size.height)
-        .allowsHitTesting(true)
+    }
+
+    @ViewBuilder
+    private func bubbleCluster(in size: CGSize) -> some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 12) {
+                discoveryBubbles(in: size)
+            }
+        } else {
+            discoveryBubbles(in: size)
+        }
+    }
+
+    private func discoveryBubbles(in size: CGSize) -> some View {
+        ZStack {
+            DiscoveryGlassBubble(
+                title: "GAMING",
+                subtitle: "Your category",
+                width: 132,
+                height: 78,
+                isCategory: true
+            ) {
+                selectSuggestion("cozy gaming sleep no commentary")
+            }
+            .position(
+                x: size.width * 0.50,
+                y: size.height * 0.19
+            )
+
+            DiscoveryGlassBubble(
+                title: "Cozy worlds",
+                subtitle: "Relaxing gameplay",
+                width: 119,
+                height: 72
+            ) {
+                selectSuggestion("cozy gaming relaxing gameplay")
+            }
+            .position(
+                x: size.width * 0.19,
+                y: size.height * 0.35
+            )
+
+            DiscoveryGlassBubble(
+                title: "No commentary",
+                subtitle: "Quiet longplays",
+                width: 126,
+                height: 74
+            ) {
+                selectSuggestion("gaming longplay no commentary")
+            }
+            .position(
+                x: size.width * 0.81,
+                y: size.height * 0.34
+            )
+
+            DiscoveryGlassBubble(
+                title: "Night sessions",
+                subtitle: "Slow and peaceful",
+                width: 132,
+                height: 76
+            ) {
+                selectSuggestion("relaxing gaming night longplay")
+            }
+            .position(
+                x: size.width * 0.55,
+                y: size.height * 0.70
+            )
+        }
     }
 
     private func selectSuggestion(_ suggestion: String) {
@@ -510,97 +515,132 @@ struct SearchView: View {
 
 // MARK: - Floating suggestion bubble
 
-private struct FloatingSearchBubble: View {
+private struct DiscoveryGlassBubble: View {
     let title: String
-    let suggestions: [String]
+    let subtitle: String
     let width: CGFloat
-    let onSelect: (String) -> Void
+    let height: CGFloat
+    var isCategory: Bool = false
+    let onSelect: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
 
-    @State private var suggestionIndex = 0
-    @State private var isVisible = true
     @State private var isPressed = false
     @State private var drifting = false
 
     var body: some View {
-        Button {
-            onSelect(suggestions[suggestionIndex])
-        } label: {
-            VStack(spacing: 8) {
+        Button(action: onSelect) {
+            VStack(spacing: 5) {
                 Text(title)
-                    .font(.system(size: 9, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundStyle(CozyTheme.warmAccent.opacity(0.9))
-
-                Text(suggestions[suggestionIndex])
                     .font(.system(
-                        size: isPressed ? 14 : 12,
-                        weight: .medium
+                        size: isCategory ? 12 : 12,
+                        weight: .semibold
                     ))
-                    .foregroundStyle(CozyTheme.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-                    .opacity(isVisible ? 1 : 0)
-                    .blur(radius: isVisible ? 0 : 5)
+                    .foregroundStyle(
+                        isPressed
+                            ? Color.white
+                            : CozyTheme.textPrimary.opacity(0.92)
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Text(subtitle)
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(
+                        CozyTheme.textSecondary.opacity(
+                            isPressed ? 0.9 : 0.65
+                        )
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 9)
-            .frame(width: width, height: isPressed ? 116 : 101)
+            .padding(.horizontal, 12)
+            .frame(width: width, height: height)
             .background {
-                RoundedRectangle(cornerRadius: 25)
-                    .fill(.ultraThinMaterial)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 25)
-                            .fill(
-                                CozyTheme.surface.opacity(
-                                    isPressed ? 0.88 : 0.53
-                                )
-                            )
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 25)
-                            .strokeBorder(
+                Capsule()
+                    .fill(.clear)
+                    .modifier(
+                        AdaptiveBubbleGlass(
+                            tint: isCategory
+                                ? CozyTheme.warmAccent
+                                : CozyTheme.secondaryAccent
+                        )
+                    )
+            }
+            .overlay {
+                Capsule()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(isPressed ? 0.72 : 0.42),
+                                Color.white.opacity(0.06),
                                 CozyTheme.warmAccent.opacity(
-                                    isPressed ? 0.65 : 0.22
-                                ),
-                                lineWidth: isPressed ? 1.5 : 0.8
-                            )
-                    }
+                                    isPressed ? 0.52 : 0.20
+                                )
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: isPressed ? 1.5 : 0.9
+                    )
+            }
+            .overlay(alignment: .topLeading) {
+                // Soft curved reflection on the glass surface.
+                Ellipse()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(isPressed ? 0.25 : 0.13),
+                                Color.white.opacity(0.015),
+                                .clear
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(
+                        width: width * 0.48,
+                        height: height * 0.25
+                    )
+                    .rotationEffect(.degrees(-24))
+                    .offset(x: width * 0.10, y: height * 0.09)
+                    .allowsHitTesting(false)
             }
             .shadow(
                 color: CozyTheme.warmAccent.opacity(
-                    isPressed ? 0.23 : 0.06
+                    isPressed ? 0.24 : 0.07
                 ),
-                radius: isPressed ? 23 : 10,
-                y: isPressed ? 5 : 2
+                radius: isPressed ? 25 : 14,
+                y: isPressed ? 7 : 4
             )
-            .scaleEffect(isPressed ? 1.12 : 1)
+            .scaleEffect(isPressed ? 1.13 : 1)
+            .blur(radius: isPressed ? 0 : 1.5)
+            .opacity(isPressed ? 1 : 0.83)
             .offset(
                 x: reduceMotion ? 0 : (drifting ? 5 : -5),
                 y: reduceMotion ? 0 : (drifting ? -7 : 7)
             )
             .animation(
-                .spring(response: 0.3, dampingFraction: 0.7),
+                .spring(response: 0.38, dampingFraction: 0.72),
                 value: isPressed
             )
         }
         .buttonStyle(.plain)
         .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.12)
+            LongPressGesture(minimumDuration: 0.18)
                 .onChanged { _ in
                     withAnimation(.spring(
-                        response: 0.3,
-                        dampingFraction: 0.68
+                        response: 0.38,
+                        dampingFraction: 0.7
                     )) {
                         isPressed = true
                     }
                 }
                 .onEnded { _ in
                     withAnimation(.spring(
-                        response: 0.35,
-                        dampingFraction: 0.72
+                        response: 0.42,
+                        dampingFraction: 0.75
                     )) {
                         isPressed = false
                     }
@@ -610,31 +650,35 @@ private struct FloatingSearchBubble: View {
             guard !reduceMotion else { return }
 
             withAnimation(
-                .easeInOut(duration: 4.5)
+                .easeInOut(duration: 5.2)
                     .repeatForever(autoreverses: true)
             ) {
                 drifting = true
             }
+        }
+        .accessibilityLabel("\(title), \(subtitle)")
+    }
+}
 
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
+private struct AdaptiveBubbleGlass: ViewModifier {
+    let tint: Color
 
-                guard !Task.isCancelled else { return }
-
-                withAnimation(.easeInOut(duration: 0.8)) {
-                    isVisible = false
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(
+                    .regular
+                        .tint(tint.opacity(0.13))
+                        .interactive(),
+                    in: .capsule
+                )
+        } else {
+            content
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay {
+                    Capsule()
+                        .fill(tint.opacity(0.13))
                 }
-
-                try? await Task.sleep(nanoseconds: 850_000_000)
-
-                guard !Task.isCancelled else { return }
-
-                suggestionIndex = (suggestionIndex + 1) % suggestions.count
-
-                withAnimation(.easeInOut(duration: 1.0)) {
-                    isVisible = true
-                }
-            }
         }
     }
 }
