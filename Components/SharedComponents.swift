@@ -298,9 +298,27 @@ struct BottomNavigationBar: View {
                         AppTab.allCases.count - 1,
                         max(0, Int(value.location.x / tabWidth))
                     )
+
                     withAnimation(.easeInOut(duration: 0.32)) {
                         onSelect(AppTab.allCases[index])
                     }
+
+                    // A quick tap gets a deliberate, longer lens reveal
+                    // after the finger lifts instead of a one-frame flash.
+                    activateMagnifier(
+                        at: CGPoint(
+                            x: min(max(value.location.x, 0), totalWidth),
+                            y: barHeight / 2
+                        ),
+                        tabWidth: tabWidth
+                    )
+
+                    pendingLensTask = Task {
+                        try? await Task.sleep(for: .milliseconds(420))
+                        guard !Task.isCancelled else { return }
+                        resetMagnifier()
+                    }
+                    return
                 }
 
                 if let startTime = gestureStartedAt {
