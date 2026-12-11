@@ -572,9 +572,17 @@ struct SearchView: View {
                 // If YouTube's result set has no close duration matches,
                 // keep relevant results but put the closest durations first.
                 results = matching.isEmpty
-                    ? mappedResults.sorted {
-                        abs(($0.durationSeconds ?? requestedDuration) - requestedDuration)
-                        < abs(($1.durationSeconds ?? requestedDuration) - requestedDuration)
+                    ? mappedResults.sorted { first, second in
+                        switch (first.durationSeconds, second.durationSeconds) {
+                        case let (a?, b?):
+                            return abs(a - requestedDuration) < abs(b - requestedDuration)
+                        case (_?, nil):
+                            return true
+                        case (nil, _?):
+                            return false
+                        case (nil, nil):
+                            return false
+                        }
                     }
                     : matching
             } else {
@@ -594,7 +602,7 @@ struct SearchView: View {
         }
     }
     private static func requestedDurationSeconds(in query: String) -> Int? {
-        let pattern = #"(?i)(\\d+(?:\\.\\d+)?)\\s*(hours?|hrs?|h|minutes?|mins?|m)\\b"#
+        let pattern = #"(?i)(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return nil
         }
