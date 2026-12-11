@@ -160,7 +160,7 @@ struct HomeFeedView: View {
                 Spacer()
                 
                 Button {
-                    withAnimation(.easeInOut(duration: 0.4)) {
+                    withAnimation(.easeInOut(duration: 0.8)) {
                         isSearchPresented = true
                     }
                 } label: {
