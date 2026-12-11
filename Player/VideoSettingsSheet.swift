@@ -125,7 +125,8 @@ struct VideoSettingsSheet: View {
                 ],
                 spacing: 9
             ) {
-                ForEach(options, id: \.1) { option in
+                ForEach(options.indices, id: \.self) { index in
+                    let option = options[index]
                     let selected = store.maximumFeedDurationSeconds == option.1
                     Button {
                         store.maximumFeedDurationSeconds = option.1
