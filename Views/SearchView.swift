@@ -727,10 +727,10 @@ private struct TwinklingStars: View {
                             let angle = progress * .pi * 3.2
                                 + time * 0.018
                                 + Double(arm) * (.pi * 2 / 3)
-                            let radius = CGFloat(8 + progress * min(
+                            let radius = CGFloat(8) + CGFloat(progress) * min(
                                 size.width * 0.20,
                                 size.height * 0.18
-                            ))
+                            )
                             let x = centerX + horizontalDrift
                                 + CGFloat(cos(angle)) * radius
                             let y = centerY
