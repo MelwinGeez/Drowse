@@ -711,6 +711,58 @@ private struct TwinklingStars: View {
                     )
                 }
 
+                // Two broad, slowly drifting vortices give the sky
+                // a more recognisable Starry Night-style whirl.
+                for vortex in 0..<2 {
+                    let centerX = size.width * (vortex == 0 ? 0.72 : 0.25)
+                    let centerY = size.height * (vortex == 0 ? 0.30 : 0.66)
+                    let horizontalDrift = CGFloat(
+                        sin(time * 0.028 + Double(vortex) * 2.0)
+                    ) * size.width * 0.045
+
+                    for arm in 0..<3 {
+                        var spiral = Path()
+                        for step in 0...110 {
+                            let progress = Double(step) / 110
+                            let angle = progress * .pi * 3.2
+                                + time * 0.018
+                                + Double(arm) * (.pi * 2 / 3)
+                            let radius = CGFloat(8 + progress * min(
+                                size.width * 0.20,
+                                size.height * 0.18
+                            ))
+                            let x = centerX + horizontalDrift
+                                + cos(angle) * radius
+                            let y = centerY
+                                + sin(angle) * radius * 0.56
+                            if step == 0 {
+                                spiral.move(to: CGPoint(x: x, y: y))
+                            } else {
+                                spiral.addLine(to: CGPoint(x: x, y: y))
+                            }
+                        }
+
+                        var glow = context
+                        glow.addFilter(.blur(radius: 12))
+                        glow.stroke(
+                            spiral,
+                            with: .color(
+                                Color(red: 0.60, green: 0.48, blue: 0.88)
+                                    .opacity(0.055)
+                            ),
+                            lineWidth: 13
+                        )
+                        context.stroke(
+                            spiral,
+                            with: .color(
+                                Color(red: 0.72, green: 0.63, blue: 0.98)
+                                    .opacity(0.10)
+                            ),
+                            lineWidth: 1.8
+                        )
+                    }
+                }
+
                 // A denser field of independently twinkling stars.
                 for index in 0..<520 {
                     let seed = Double(index)
