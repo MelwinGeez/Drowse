@@ -108,6 +108,13 @@ struct ContentView: View {
                     .zIndex(5)
                 }
             }
+            .blur(radius: isSearchPresented ? 13 : 0)
+            .scaleEffect(isSearchPresented ? 0.965 : 1)
+            .opacity(isSearchPresented ? 0.84 : 1)
+            .animation(
+                .easeInOut(duration: 0.38),
+                value: isSearchPresented
+            )
             // Blur and zoom the entire app interface together.
             .allowsHitTesting(!isSearchPresented)
 
@@ -122,7 +129,9 @@ struct ContentView: View {
                         }
                     }
                 )
-                .transition(.opacity)
+                .transition(
+                    .opacity.combined(with: .scale(scale: 1.025))
+                )
                 .zIndex(20)
             }
         }

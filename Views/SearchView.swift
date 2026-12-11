@@ -75,32 +75,58 @@ struct SearchView: View {
 
     private var searchBackground: some View {
         ZStack {
-            Color(
-                red: 11.0 / 255.0,
-                green: 10.0 / 255.0,
-                blue: 10.0 / 255.0
-            )
+            Color(red: 0.025, green: 0.025, blue: 0.045)
 
             RadialGradient(
                 colors: [
-                    CozyTheme.warmAccent.opacity(0.075),
-                    CozyTheme.secondaryAccent.opacity(0.025),
+                    Color(red: 0.20, green: 0.12, blue: 0.19).opacity(0.55),
+                    Color(red: 0.08, green: 0.07, blue: 0.12).opacity(0.2),
                     .clear
                 ],
-                center: .init(x: 0.5, y: 0.43),
+                center: .init(x: 0.5, y: 0.42),
                 startRadius: 10,
-                endRadius: 340
+                endRadius: 440
             )
 
-            RadialGradient(
-                colors: [
-                    CozyTheme.warmAccent.opacity(0.035),
-                    .clear
-                ],
-                center: .topTrailing,
-                startRadius: 0,
-                endRadius: 240
-            )
+            StarfieldView()
+
+            // A quiet crescent moon, not a second focal point.
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                .white.opacity(0.20),
+                                .white.opacity(0.045),
+                                .clear
+                            ],
+                            center: .center,
+                            startRadius: 8,
+                            endRadius: 48
+                        )
+                    )
+                    .frame(width: 96, height: 96)
+
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.95),
+                                Color(red: 0.76, green: 0.82, blue: 0.94)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 34, height: 34)
+
+                Circle()
+                    .fill(Color(red: 0.035, green: 0.035, blue: 0.06))
+                    .frame(width: 31, height: 31)
+                    .offset(x: 12, y: -7)
+            }
+            .position(x: 68, y: 142)
+            .allowsHitTesting(false)
         }
         .ignoresSafeArea()
     }
@@ -136,7 +162,7 @@ struct SearchView: View {
     private var searchBar: some View {
         HStack(spacing: 16) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 23, weight: .medium))
+                .font(.system(size: 22, weight: .medium))
                 .foregroundStyle(.white.opacity(0.95))
 
             TextField(
@@ -169,23 +195,20 @@ struct SearchView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 25)
-        .frame(height: 78)
+        .padding(.horizontal, 27)
+        .frame(height: 76)
         .background {
-            RoundedRectangle(cornerRadius: 28)
-                .fill(Color.white.opacity(0.035))
+            Capsule()
+                .fill(Color.white.opacity(0.045))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 28)
+                    Capsule()
                         .fill(
                             LinearGradient(
                                 colors: [
-                                    .white.opacity(0.09),
+                                    .white.opacity(0.10),
                                     .clear,
-                                    Color(
-                                        red: 0.68,
-                                        green: 0.79,
-                                        blue: 0.86
-                                    ).opacity(0.035)
+                                    Color(red: 0.48, green: 0.59, blue: 0.76)
+                                        .opacity(0.07)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -194,52 +217,41 @@ struct SearchView: View {
                 }
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 28)
+            Capsule()
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            .white.opacity(0.88),
-                            Color(
-                                red: 0.72,
-                                green: 0.83,
-                                blue: 0.90
-                            ).opacity(0.48),
-                            .white.opacity(0.16),
-                            .white.opacity(0.62)
+                            .white.opacity(0.85),
+                            Color(red: 0.70, green: 0.65, blue: 0.91)
+                                .opacity(0.42),
+                            Color(red: 0.54, green: 0.78, blue: 0.91)
+                                .opacity(0.45),
+                            .white.opacity(0.20)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1.25
+                    lineWidth: 1.2
                 )
         }
-        .overlay(alignment: .top) {
-            RoundedRectangle(cornerRadius: 28)
-                .stroke(.white.opacity(0.38), lineWidth: 0.6)
-                .padding(.horizontal, 15)
-                .padding(.top, 1)
-                .frame(height: 1)
-        }
         .shadow(
-            color: Color(
-                red: 0.72,
-                green: 0.83,
-                blue: 0.90
-            ).opacity(0.16),
-            radius: 17,
-            y: 0
-        )
-        .shadow(
-            color: .white.opacity(0.08),
-            radius: 30,
-            y: 5
+            color: Color(red: 0.63, green: 0.70, blue: 0.95).opacity(0.15),
+            radius: 22
         )
     }
 
     // MARK: - Fizz Clusters
     
     private func discoveryLayout(in size: CGSize) -> some View {
-        ZStack {
+        let clusterWidth: CGFloat = 190
+        let clusterHeight: CGFloat = 145
+        let searchBarTop = size.height * 0.47 - 38
+        let lowerClusterY = min(
+            size.height * 0.33,
+            searchBarTop - clusterHeight / 2 - 8
+        )
+
+        return ZStack {
             FizzClusterView(
                 category: "GAMING",
                 suggestions: [
@@ -260,8 +272,8 @@ struct SearchView: View {
                 ],
                 onSelect: selectSuggestion
             )
-            .frame(width: 232, height: 178)
-            .position(x: size.width * 0.30, y: size.height * 0.18)
+            .frame(width: clusterWidth, height: clusterHeight)
+            .position(x: size.width * 0.27, y: size.height * 0.16)
 
             FizzClusterView(
                 category: "RAIN",
@@ -283,8 +295,8 @@ struct SearchView: View {
                 ],
                 onSelect: selectSuggestion
             )
-            .frame(width: 232, height: 178)
-            .position(x: size.width * 0.70, y: size.height * 0.18)
+            .frame(width: clusterWidth, height: clusterHeight)
+            .position(x: size.width * 0.73, y: size.height * 0.16)
 
             FizzClusterView(
                 category: "STORIES",
@@ -306,14 +318,14 @@ struct SearchView: View {
                 ],
                 onSelect: selectSuggestion
             )
-            .frame(width: 232, height: 178)
-            .position(x: size.width * 0.50, y: size.height * 0.37)
+            .frame(width: clusterWidth, height: clusterHeight)
+            .position(x: size.width * 0.50, y: lowerClusterY)
 
             Text("A little inspiration for tonight")
                 .font(.system(size: 11, weight: .medium))
-                .tracking(1.0)
+                .tracking(1)
                 .foregroundStyle(CozyTheme.textSecondary.opacity(0.45))
-                .position(x: size.width / 2, y: size.height * 0.61)
+                .position(x: size.width / 2, y: size.height * 0.58)
         }
         .frame(width: size.width, height: size.height)
     }
@@ -506,6 +518,68 @@ struct SearchView: View {
     }
 }
 
+private struct StarfieldView: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { timeline in
+            Canvas { context, size in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+
+                for index in 0..<150 {
+                    let seed = Double(index)
+
+                    let x = CGFloat(
+                        abs(sin(seed * 127.1) * 43758.5453)
+                            .truncatingRemainder(dividingBy: 1)
+                    ) * size.width
+
+                    let y = CGFloat(
+                        abs(sin(seed * 269.5) * 23421.631)
+                            .truncatingRemainder(dividingBy: 1)
+                    ) * size.height
+
+                    let radius: CGFloat =
+                        index.isMultiple(of: 13) ? 1.25 : 0.65
+
+                    let pulse = 0.55 + 0.45 * sin(
+                        time * (0.35 + seed.truncatingRemainder(dividingBy: 5) * 0.09)
+                        + seed
+                    )
+
+                    let rect = CGRect(
+                        x: x - radius,
+                        y: y - radius,
+                        width: radius * 2,
+                        height: radius * 2
+                    )
+
+                    let star = Path(ellipseIn: rect)
+
+                    if index.isMultiple(of: 13) {
+                        let glow = CGRect(
+                            x: x - radius * 3,
+                            y: y - radius * 3,
+                            width: radius * 6,
+                            height: radius * 6
+                        )
+
+                        context.fill(
+                            Path(ellipseIn: glow),
+                            with: .color(.white.opacity(0.10 * pulse))
+                        )
+                    }
+
+                    context.fill(
+                        star,
+                        with: .color(.white.opacity(0.35 + 0.55 * pulse))
+                    )
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Fizz Cluster
 
 private struct FizzClusterView: View {
@@ -516,74 +590,79 @@ private struct FizzClusterView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var suggestionCycle = 0
-    @State private var selectedIndex: Int?
-    @State private var isFadingSuggestions = false
+    private let bubbleSizes: [CGFloat] = [48, 56, 44]
+    private let categorySize: CGFloat = 38
 
-    private let sphereSize: CGFloat = 58
-    private let categorySize: CGFloat = 72
+    @State private var positions: [CGPoint] = [
+        CGPoint(x: 35, y: 29),
+        CGPoint(x: 95, y: 25),
+        CGPoint(x: 155, y: 31)
+    ]
+
+    @State private var velocities: [CGSize] = [
+        CGSize(width: 8, height: 5),
+        CGSize(width: -7, height: 6),
+        CGSize(width: 6, height: -5)
+    ]
 
     var body: some View {
         GeometryReader { geometry in
-            let width = geometry.size.width
-            let height = geometry.size.height
-
             ZStack {
-                // Moving, delicate strands connecting each sphere
-                // to different points around the category sphere.
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                // Lines are deliberately drawn first.
+                // The category and suggestion spheres cover their endpoints.
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { _ in
                     Canvas { context, size in
-                        let time = timeline.date.timeIntervalSinceReferenceDate
-
-                        let categoryCenter = CGPoint(
+                        let center = CGPoint(
                             x: size.width / 2,
-                            y: size.height * 0.82
+                            y: 115
                         )
 
-                        let suggestionPoints = [
-                            CGPoint(x: size.width * 0.18, y: size.height * 0.23),
-                            CGPoint(x: size.width * 0.50, y: size.height * 0.10),
-                            CGPoint(x: size.width * 0.82, y: size.height * 0.23)
+                        let radius = categorySize / 2
+
+                        let angles: [CGFloat] = [
+                            -.pi * 0.81,
+                            -.pi / 2,
+                            -.pi * 0.19
                         ]
 
                         for index in 0..<3 {
-                            let angle = time * 0.13
-                                + Double(index) * (.pi * 2 / 3)
-
-                            let attachment = CGPoint(
-                                x: categoryCenter.x + cos(angle) * 33,
-                                y: categoryCenter.y + sin(angle) * 33
+                            let bubbleRadius = bubbleSizes[index] / 2
+                            let start = CGPoint(
+                                x: positions[index].x,
+                                y: positions[index].y + bubbleRadius - 2
                             )
 
-                            let start = CGPoint(
-                                x: suggestionPoints[index].x,
-                                y: suggestionPoints[index].y + sphereSize * 0.38
+                            let angle = angles[index]
+
+                            let end = CGPoint(
+                                x: center.x + cos(angle) * radius,
+                                y: center.y + sin(angle) * radius
+                            )
+
+                            let control = CGPoint(
+                                x: (start.x + end.x) / 2
+                                    + CGFloat(index - 1) * 4,
+                                y: (start.y + end.y) / 2 + 5
                             )
 
                             var path = Path()
                             path.move(to: start)
-
-                            path.addQuadCurve(
-                                to: attachment,
-                                control: CGPoint(
-                                    x: (start.x + attachment.x) / 2
-                                        + sin(time * 0.17 + Double(index)) * 5,
-                                    y: (start.y + attachment.y) / 2
-                                        + cos(time * 0.14 + Double(index)) * 7
-                                )
-                            )
+                            path.addQuadCurve(to: end, control: control)
 
                             context.stroke(
                                 path,
                                 with: .linearGradient(
                                     Gradient(colors: [
-                                        Color.white.opacity(0.04),
-                                        Color.white.opacity(0.30),
-                                        Color(red: 0.70, green: 0.82, blue: 0.88)
-                                            .opacity(0.20)
+                                        .white.opacity(0.04),
+                                        Color(
+                                            red: 0.72,
+                                            green: 0.77,
+                                            blue: 0.94
+                                        ).opacity(0.24),
+                                        .white.opacity(0.08)
                                     ]),
                                     startPoint: start,
-                                    endPoint: attachment
+                                    endPoint: end
                                 ),
                                 style: StrokeStyle(
                                     lineWidth: 0.8,
@@ -595,96 +674,218 @@ private struct FizzClusterView: View {
                 }
                 .allowsHitTesting(false)
 
-                // Three independent suggestion spheres.
-                ForEach(0..<3, id: \.self) { index in
-                    let itemIndex = index * 3 + suggestionCycle
-                    let safeIndex = itemIndex % suggestions.count
-                    let isSelected = selectedIndex == index
-
-                    Button {
-                        handleSuggestionTap(
-                            index: index,
-                            query: queries[safeIndex]
-                        )
-                    } label: {
-                        FizzSphere(
-                            text: suggestions[safeIndex],
-                            size: sphereSize,
-                            isSelected: isSelected,
-                            seed: index + suggestionCycle * 3
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .position(
-                        x: width * [0.18, 0.50, 0.82][index],
-                        y: height * [0.23, 0.10, 0.23][index]
-                    )
-                    .opacity(isFadingSuggestions ? 0 : 1)
-                    .scaleEffect(isFadingSuggestions ? 0.88 : 1)
-                    .animation(
-                        .easeInOut(duration: 0.45),
-                        value: isFadingSuggestions
-                    )
-                }
-
-                // Category sphere: visual anchor, not a search button.
+                // Small, quiet category sphere.
                 FizzSphere(
                     text: category,
                     size: categorySize,
                     isSelected: false,
-                    seed: 10,
+                    seed: 20,
                     isCategory: true
                 )
                 .position(
-                    x: width / 2,
-                    y: height * 0.82
+                    x: geometry.size.width / 2,
+                    y: 115
                 )
+
+                // Each suggestion owns its own fade and rotation cycle.
+                ForEach(0..<3, id: \.self) { index in
+                    FizzSuggestionBubble(
+                        slot: index,
+                        suggestions: suggestions,
+                        queries: queries,
+                        size: bubbleSizes[index],
+                        seed: index + Int(category.hashValue.magnitude) % 100,
+                        onSelect: onSelect
+                    )
+                    .position(positions[index])
+                }
             }
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
         .task {
             guard !reduceMotion else { return }
 
+            let radii = bubbleSizes.map { $0 / 2 }
+
             while !Task.isCancelled {
-                let delay = UInt64(
-                    Double.random(in: 10...15) * 1_000_000_000
-                )
+                try? await Task.sleep(nanoseconds: 33_000_000)
 
-                do {
-                    try await Task.sleep(nanoseconds: delay)
-                } catch {
-                    return
+                if Task.isCancelled { break }
+
+                var nextPositions = positions
+                var nextVelocities = velocities
+
+                // Move each bubble independently.
+                for index in 0..<3 {
+                    nextPositions[index].x += nextVelocities[index].width * 0.033
+                    nextPositions[index].y += nextVelocities[index].height * 0.033
+
+                    let radius = radii[index]
+
+                    if nextPositions[index].x < radius ||
+                        nextPositions[index].x > 190 - radius {
+                        nextVelocities[index].width *= -1
+                    }
+
+                    if nextPositions[index].y < radius ||
+                        nextPositions[index].y > 53 {
+                        nextVelocities[index].height *= -1
+                    }
+
+                    nextPositions[index].x = min(
+                        max(nextPositions[index].x, radius),
+                        190 - radius
+                    )
+
+                    nextPositions[index].y = min(
+                        max(nextPositions[index].y, radius),
+                        53
+                    )
                 }
 
-                withAnimation(.easeInOut(duration: 0.45)) {
-                    isFadingSuggestions = true
+                // Bubble-to-bubble collision response.
+                for first in 0..<3 {
+                    for second in (first + 1)..<3 {
+                        let dx = nextPositions[second].x - nextPositions[first].x
+                        let dy = nextPositions[second].y - nextPositions[first].y
+
+                        let distance = max(
+                            sqrt(dx * dx + dy * dy),
+                            0.001
+                        )
+
+                        let minimumDistance = radii[first] + radii[second] + 3
+
+                        guard distance < minimumDistance else { continue }
+
+                        let nx = dx / distance
+                        let ny = dy / distance
+                        let overlap = minimumDistance - distance
+
+                        // Separate the spheres so they never remain overlapped.
+                        nextPositions[first].x -= nx * overlap / 2
+                        nextPositions[first].y -= ny * overlap / 2
+                        nextPositions[second].x += nx * overlap / 2
+                        nextPositions[second].y += ny * overlap / 2
+
+                        // Exchange velocity along the collision normal.
+                        let firstNormal =
+                            nextVelocities[first].width * nx
+                            + nextVelocities[first].height * ny
+
+                        let secondNormal =
+                            nextVelocities[second].width * nx
+                            + nextVelocities[second].height * ny
+
+                        let relativeSpeed = secondNormal - firstNormal
+
+                        if relativeSpeed < 0 {
+                            nextVelocities[first].width += relativeSpeed * nx
+                            nextVelocities[first].height += relativeSpeed * ny
+
+                            nextVelocities[second].width -= relativeSpeed * nx
+                            nextVelocities[second].height -= relativeSpeed * ny
+                        }
+                    }
                 }
 
-                do {
-                    try await Task.sleep(nanoseconds: 450_000_000)
-                } catch {
-                    return
+                // Keep the bubbles inside their cluster after collisions.
+                for index in 0..<3 {
+                    let radius = radii[index]
+
+                    nextPositions[index].x = min(
+                        max(nextPositions[index].x, radius),
+                        190 - radius
+                    )
+
+                    nextPositions[index].y = min(
+                        max(nextPositions[index].y, radius),
+                        53
+                    )
                 }
 
-                suggestionCycle = (suggestionCycle + 1) % 3
-                selectedIndex = nil
-
-                withAnimation(.easeInOut(duration: 0.65)) {
-                    isFadingSuggestions = false
-                }
+                positions = nextPositions
+                velocities = nextVelocities
             }
         }
     }
+}
 
-    private func handleSuggestionTap(index: Int, query: String) {
-        if selectedIndex == index {
-            // Second tap on the same bubble: now search.
-            onSelect(query)
-            return
+// MARK: - Independent Suggestion Bubble
+
+private struct FizzSuggestionBubble: View {
+    let slot: Int
+    let suggestions: [String]
+    let queries: [String]
+    let size: CGFloat
+    let seed: Int
+    let onSelect: (String) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var cycle = 0
+    @State private var isSelected = false
+    @State private var isVisible = true
+
+    private var itemIndex: Int {
+        (slot * 3 + cycle) % suggestions.count
+    }
+
+    var body: some View {
+        Button {
+            if isSelected {
+                onSelect(queries[itemIndex])
+            } else {
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.62)) {
+                    isSelected = true
+                }
+            }
+        } label: {
+            FizzSphere(
+                text: suggestions[itemIndex],
+                size: size,
+                isSelected: isSelected,
+                seed: seed + cycle
+            )
         }
+        .buttonStyle(.plain)
+        .opacity(isVisible ? 1 : 0)
+        .scaleEffect(isVisible ? 1 : 0.88)
+        .animation(.easeInOut(duration: 1.5), value: isVisible)
+        .task {
+            guard !reduceMotion else { return }
 
-        // First tap: select and illuminate only this sphere.
-        withAnimation(.spring(response: 0.55, dampingFraction: 0.62)) {
-            selectedIndex = index
+            // Give each suggestion a different starting phase.
+            let initialDelay = UInt64(
+                Double.random(in: 0...9) * 1_000_000_000
+            )
+
+            try? await Task.sleep(nanoseconds: initialDelay)
+
+            while !Task.isCancelled {
+                let delay = UInt64(
+                    Double.random(in: 18...27) * 1_000_000_000
+                )
+
+                try? await Task.sleep(nanoseconds: delay)
+
+                if Task.isCancelled { break }
+
+                withAnimation(.easeInOut(duration: 1.5)) {
+                    isVisible = false
+                }
+
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+
+                if Task.isCancelled { break }
+
+                cycle = (cycle + 1) % 3
+                isSelected = false
+
+                withAnimation(.easeInOut(duration: 1.8)) {
+                    isVisible = true
+                }
+            }
         }
     }
 }
