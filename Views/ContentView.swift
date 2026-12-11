@@ -9,9 +9,8 @@ struct ContentView: View {
 
     @State private var showFloatingCategories = false
     @State private var isBottomNavigationVisible = true
+    @State private var isSearchPresented = false
 
-    private let navigationAnimationDuration: Double = 0.3
-    
     private struct PageBlurFade: ViewModifier {
         let blur: CGFloat
         let opacity: Double
@@ -25,85 +24,117 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            CozyTheme.background
-                .ignoresSafeArea()
+            // MARK: - Main app interface
 
-            DrowseAmbientBackground()
-                .ignoresSafeArea()
-
-            DrowseAmbientHeader()
-                .ignoresSafeArea()
-
-            Group {
-                switch store.selectedTab {
-                case .home:
-                    HomeFeedView(
-                        store: store,
-                        showFloatingCategories: $showFloatingCategories,
-                        isBottomNavigationVisible: $isBottomNavigationVisible
-                    )
-
-                case .playlists:
-                    PlaylistsView(store: store)
-
-                case .history:
-                    HistoryView(store: store)
-
-                case .you:
-                    YouView(store: store)
-                }
-            }
-            
-            .id(store.selectedTab)
-            .transition(
-                .modifier(
-                    active: PageBlurFade(blur: 9, opacity: 0),
-                    identity: PageBlurFade(blur: 0, opacity: 1)
-                )
-            )
-            .animation(
-                .easeInOut(duration: 0.32),
-                value: store.selectedTab
-            )
-
-            if store.isFadingToBlack || store.isScreenBlackedOut {
-                Color.black
+            ZStack {
+                CozyTheme.background
                     .ignoresSafeArea()
-                    .opacity(store.isScreenBlackedOut ? 1 : 0.95)
-                    .onTapGesture {
-                        store.wakeScreen()
-                    }
-                    .zIndex(10)
-            }
-            
-            // MARK: - Independent floating mini-player
 
-            if store.isMiniPlayerVisible,
-               let video = store.activeVideo {
+                DrowseAmbientBackground()
+                    .ignoresSafeArea()
 
-                GeometryReader { geometry in
-                    MiniPlayerView(
-                        video: video,
-                        store: store,
-                        isBottomNavigationVisible: $isBottomNavigationVisible
-                    )
-                    .frame(
-                        width: geometry.size.width,
-                        height: geometry.size.height
-                    )
-                    .transition(
-                        .asymmetric(
-                            insertion: .scale(scale: 0.94).combined(with: .opacity),
-                            removal: .move(edge: .bottom)
-                                .combined(with: .scale(scale: 0.88))
-                                .combined(with: .opacity)
+                DrowseAmbientHeader()
+                    .ignoresSafeArea()
+
+                Group {
+                    switch store.selectedTab {
+                    case .home:
+                        HomeFeedView(
+                            store: store,
+                            isSearchPresented: $isSearchPresented,
+                            showFloatingCategories: $showFloatingCategories,
+                            isBottomNavigationVisible: $isBottomNavigationVisible
                         )
-                    )
+
+                    case .playlists:
+                        PlaylistsView(store: store)
+
+                    case .history:
+                        HistoryView(store: store)
+
+                    case .you:
+                        YouView(store: store)
+                    }
                 }
-                .zIndex(5)
+                .id(store.selectedTab)
+                .transition(
+                    .modifier(
+                        active: PageBlurFade(blur: 9, opacity: 0),
+                        identity: PageBlurFade(blur: 0, opacity: 1)
+                    )
+                )
+                .animation(
+                    .easeInOut(duration: 0.32),
+                    value: store.selectedTab
+                )
+
+                // MARK: - Fade to Black
+
+                if store.isFadingToBlack || store.isScreenBlackedOut {
+                    Color.black
+                        .ignoresSafeArea()
+                        .opacity(store.isScreenBlackedOut ? 1 : 0.95)
+                        .onTapGesture {
+                            store.wakeScreen()
+                        }
+                        .zIndex(10)
+                }
+
+                // MARK: - Independent floating mini-player
+
+                if store.isMiniPlayerVisible,
+                   let video = store.activeVideo {
+
+                    GeometryReader { geometry in
+                        MiniPlayerView(
+                            video: video,
+                            store: store,
+                            isBottomNavigationVisible: $isBottomNavigationVisible
+                        )
+                        .frame(
+                            width: geometry.size.width,
+                            height: geometry.size.height
+                        )
+                        .transition(
+                            .asymmetric(
+                                insertion: .scale(scale: 0.94)
+                                    .combined(with: .opacity),
+                                removal: .move(edge: .bottom)
+                                    .combined(with: .scale(scale: 0.88))
+                                    .combined(with: .opacity)
+                            )
+                        )
+                    }
+                    .zIndex(5)
+                }
+            }
+            // Blur and zoom the entire app interface together.
+            .blur(radius: isSearchPresented ? 24 : 0)
+            .scaleEffect(isSearchPresented ? 0.94 : 1)
+            .allowsHitTesting(!isSearchPresented)
+
+            // MARK: - Spotlight-style search overlay
+
+            if isSearchPresented {
+                SearchView(
+                    store: store,
+                    onDismiss: {
+                        withAnimation(.easeInOut(duration: 0.35)) {
+                            isSearchPresented = false
+                        }
+                    }
+                )
+                .transition(.opacity)
+                .zIndex(20)
             }
         }
-        
+        .animation(
+            .easeInOut(duration: 0.4),
+            value: isSearchPresented
+        )
+
+        // MARK: - Bottom navigation
+
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BottomNavigationBar(
                 selectedTab: store.selectedTab,
@@ -115,15 +146,25 @@ struct ContentView: View {
                 }
             )
             .zIndex(1)
-            .offset(y: isBottomNavigationVisible ? 0 : 90)
-            .opacity(isBottomNavigationVisible ? 1 : 0)
-            .blur(radius: isBottomNavigationVisible ? 0 : 9)
-            .allowsHitTesting(isBottomNavigationVisible)
+            .offset(
+                y: isBottomNavigationVisible && !isSearchPresented ? 0 : 90
+            )
+            .opacity(
+                isBottomNavigationVisible && !isSearchPresented ? 1 : 0
+            )
+            .blur(
+                radius: isBottomNavigationVisible && !isSearchPresented ? 0 : 9
+            )
+            .allowsHitTesting(
+                isBottomNavigationVisible && !isSearchPresented
+            )
             .animation(
                 .easeInOut(duration: 0.3),
                 value: isBottomNavigationVisible
             )
         }
+
+        // MARK: - State changes
 
         .onChange(of: store.selectedTab) { _, _ in
             withAnimation(.easeInOut(duration: 0.3)) {
@@ -136,6 +177,9 @@ struct ContentView: View {
             .easeInOut(duration: 2.5),
             value: store.isScreenBlackedOut
         )
+
+        // MARK: - Full-screen video player
+
         .fullScreenCover(
             isPresented: Binding(
                 get: { store.isPlayerExpanded },
@@ -146,8 +190,6 @@ struct ContentView: View {
                 }
             ),
             onDismiss: {
-                // Wait until the full-screen player has finished dismissing
-                // before moving the persistent WKWebView into the mini-player.
                 store.showMiniPlayerIfNeeded()
             }
         ) {

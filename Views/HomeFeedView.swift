@@ -59,11 +59,11 @@ private extension AnyTransition {
 
 struct HomeFeedView: View {
     @ObservedObject var store: DrowseStore
+    @Binding var isSearchPresented: Bool
     @Binding var showFloatingCategories: Bool
     @Binding var isBottomNavigationVisible: Bool
 
     @State private var previousScrollOffset: CGFloat = 0
-    @State private var showingSearch = false
     @State private var quoteIndex = DrowseQuote.dailyIndex
     @State private var quoteVisible = true
     
@@ -160,7 +160,9 @@ struct HomeFeedView: View {
                 Spacer()
                 
                 Button {
-                    showingSearch = true
+                    withAnimation(.easeInOut(duration: 0.4)) {
+                        isSearchPresented = true
+                    }
                 } label: {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 22, weight: .medium))
