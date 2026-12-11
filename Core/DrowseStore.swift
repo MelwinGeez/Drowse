@@ -63,6 +63,7 @@ final class DrowseStore: ObservableObject {
                 maximumFeedDurationSeconds,
                 forKey: "Drowse.MaximumFeedDurationSeconds"
             )
+            applyFeedDurationLimitToCurrentVideos()
             // Re-fetch so raising the limit can discover longer videos too.
             Task { @MainActor in
                 await loadCategoryFeed(forceNetwork: true)
@@ -910,6 +911,21 @@ final class DrowseStore: ObservableObject {
 
         result.append(contentsOf: unknownVideos)
         return result
+    }
+
+    private func applyFeedDurationLimitToCurrentVideos() {
+        let filtered = balanceVideoDurations(
+            homeVideos,
+            category: selectedCategory
+        )
+        homeVideos = filtered
+
+        if let customID = selectedCustomCategoryID {
+            customCategoryCache[customID] = filtered
+        } else {
+            categoryCache[selectedCategory] = filtered
+        }
+        saveState()
     }
 
     private func enrichCachedVideos(
