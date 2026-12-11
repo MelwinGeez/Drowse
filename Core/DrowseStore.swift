@@ -48,6 +48,24 @@ final class DrowseStore: ObservableObject {
 
     @Published var sleepMinutesRemaining = 30
     @Published var fadeOutSeconds = 60
+
+    // Maximum length for videos in the regular feeds. Zero means unlimited.
+    @Published var maximumFeedDurationSeconds: Int = {
+        let saved = UserDefaults.standard.integer(
+            forKey: "Drowse.MaximumFeedDurationSeconds"
+        )
+        return saved == 0
+            ? 30 * 60
+            : saved
+    }() {
+        didSet {
+            UserDefaults.standard.set(
+                maximumFeedDurationSeconds,
+                forKey: "Drowse.MaximumFeedDurationSeconds"
+            )
+            applyFeedDurationLimitToCurrentVideos()
+        }
+    }
     @Published var blackoutWhenTimerEnds = true
 
     @Published private(set) var isFadingToBlack = false
@@ -816,111 +834,84 @@ final class DrowseStore: ObservableObject {
         category: SleepCategory
     ) -> [SleepVideo] {
 
-        let shortVideos = videos.filter {
-            guard let duration = $0.durationSeconds else {
-                return false
+        let limit = maximumFeedDurationSeconds
+
+        // Unknown durations remain visible so temporary metadata failures
+        // cannot empty the feed. A zero limit means unlimited.
+        let withinLimit = videos.filter { video in
+            guard limit > 0,
+                  let duration = video.durationSeconds else {
+                return true
             }
-            return duration <= 90 * 60
+            return duration <= limit
         }
 
-        let mediumVideos = videos.filter {
-            guard let duration = $0.durationSeconds else {
-                return false
-            }
-            return duration > 90 * 60 && duration <= 3 * 60 * 60
+        // Keep the existing mix of shorter and longer material, but only
+        // among videos that satisfy the user's selected maximum.
+        let shortVideos = withinLimit.filter {
+            guard let duration = $0.durationSeconds else { return false }
+            return duration <= 30 * 60
         }
-
-        let longVideos = videos.filter {
-            guard let duration = $0.durationSeconds else {
-                return false
-            }
-            return duration > 3 * 60 * 60
+        let longerVideos = withinLimit.filter {
+            guard let duration = $0.durationSeconds else { return false }
+            return duration > 30 * 60
         }
-
-        let unknownVideos = videos.filter {
+        let unknownVideos = withinLimit.filter {
             $0.durationSeconds == nil
         }
 
-        let creatorFocusedCategories: Set<SleepCategory> = [
-            .gaming,
-            .spooky,
-            .stories,
-            .asmr
-        ]
-
-        // 0 = short, 1 = medium, 2 = long.
-        let pattern: [Int]
-
-        if category == .forYou || creatorFocusedCategories.contains(category) {
-            // Approximately 60% short, 20% medium, 20% long.
-            pattern = [0, 0, 1, 0, 2]
-        } else {
-            // Ambient categories have more room for extended videos.
-            pattern = [2, 1, 2, 0]
-        }
-
-        var shortIndex = 0
-        var mediumIndex = 0
-        var longIndex = 0
-
         var result: [SleepVideo] = []
+        var shortIndex = 0
+        var longerIndex = 0
 
-        let knownCount =
-            shortVideos.count
-            + mediumVideos.count
-            + longVideos.count
+        let favourShort = category == .forYou
+            || category == .gaming
+            || category == .spooky
+            || category == .stories
+            || category == .asmr
 
-        while result.count < knownCount {
-            var addedVideo = false
-
-            for band in pattern {
-                switch band {
-                case 0 where shortIndex < shortVideos.count:
-                    result.append(shortVideos[shortIndex])
-                    shortIndex += 1
-                    addedVideo = true
-
-                case 1 where mediumIndex < mediumVideos.count:
-                    result.append(mediumVideos[mediumIndex])
-                    mediumIndex += 1
-                    addedVideo = true
-
-                case 2 where longIndex < longVideos.count:
-                    result.append(longVideos[longIndex])
-                    longIndex += 1
-                    addedVideo = true
-
-                default:
-                    continue
-                }
-
-                if addedVideo {
-                    break
-                }
-            }
-
-            // If a preferred duration group is exhausted,
-            // take the next available video from another group.
-            if !addedVideo {
+        while shortIndex < shortVideos.count
+            || longerIndex < longerVideos.count {
+            if favourShort {
                 if shortIndex < shortVideos.count {
                     result.append(shortVideos[shortIndex])
                     shortIndex += 1
-                } else if mediumIndex < mediumVideos.count {
-                    result.append(mediumVideos[mediumIndex])
-                    mediumIndex += 1
-                } else if longIndex < longVideos.count {
-                    result.append(longVideos[longIndex])
-                    longIndex += 1
+                }
+                if longerIndex < longerVideos.count {
+                    result.append(longerVideos[longerIndex])
+                    longerIndex += 1
+                }
+            } else {
+                if longerIndex < longerVideos.count {
+                    result.append(longerVideos[longerIndex])
+                    longerIndex += 1
+                }
+                if shortIndex < shortVideos.count {
+                    result.append(shortVideos[shortIndex])
+                    shortIndex += 1
                 }
             }
         }
 
-        // Keep videos whose duration could not be retrieved.
         result.append(contentsOf: unknownVideos)
-
         return result
     }
-    
+
+    private func applyFeedDurationLimitToCurrentVideos() {
+        let filtered = balanceVideoDurations(
+            homeVideos,
+            category: selectedCategory
+        )
+        homeVideos = filtered
+
+        if let customID = selectedCustomCategoryID {
+            customCategoryCache[customID] = filtered
+        } else {
+            categoryCache[selectedCategory] = filtered
+        }
+        saveState()
+    }
+
     private func enrichCachedVideos(
         _ videos: [SleepVideo]
     ) async -> [SleepVideo] {
