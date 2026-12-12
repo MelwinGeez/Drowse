@@ -662,167 +662,56 @@ private struct TwinklingStars: View {
             Canvas { context, size in
                 let time = timeline.date.timeIntervalSinceReferenceDate
 
-                // MARK: - Flowing horizontal waves with curling crests
+                // MARK: - Five layered sine waves
 
-                for band in 0..<2 {
-                    let b = Double(band)
-                    let phase = time * 0.045 + b * 1.35
+                let waveCount = 5
+                let steps = 240
 
-                    let yBase = size.height * CGFloat(0.22 + b * 0.135)
-
-                    let gentleTilt =
-                        CGFloat(sin(phase * 0.35)) * size.height * 0.015
-
-                    var swirl = Path()
-                    let steps = 140
-
-                    for step in 0...steps {
-                        let t = Double(step) / Double(steps)
-                        let edgeFade = pow(sin(t * .pi), 0.65)
-
-                        // Primary wave and secondary harmonic.
-                        let primaryWave = sin(t * .pi * 3.0 - phase)
-                        let secondaryWave =
-                            0.35 * sin(t * .pi * 6.0 - phase * 1.45 + b)
-
-                        let ampY = size.height * 0.032 * edgeFade
-                        let dy = (primaryWave + secondaryWave) * ampY
-
-                        // Gentle sideways curling of the wave crests.
-                        let curlStrength = 0.42 * edgeFade
-                        let curlX =
-                            -cos(t * .pi * 3.0 - phase) * ampY * curlStrength
-
-                        let x = CGFloat(t) * size.width + CGFloat(curlX)
-                        let y = yBase
-                            + CGFloat(dy)
-                            + gentleTilt * CGFloat(t - 0.5)
-
-                        let point = CGPoint(x: x, y: y)
-
-                        if step == 0 {
-                            swirl.move(to: point)
-                        } else {
-                            swirl.addLine(to: point)
-                        }
-                    }
-
-                    // Soft, wide atmospheric glow.
-                    var glow = context
-                    glow.addFilter(.blur(radius: 15))
-                    glow.stroke(
-                        swirl,
-                        with: .color(CozyTheme.warmAccent.opacity(0.035)),
-                        lineWidth: 18
-                    )
-
-                    // Fine, painterly amber line.
-                    context.stroke(
-                        swirl,
-                        with: .color(CozyTheme.warmAccent.opacity(0.055)),
-                        lineWidth: 2.2
-                    )
-                }
-
-
-                // Two broad, slowly drifting vortices give the sky
-                // a more recognisable Starry Night-style whirl.
-                for vortex in 0..<1 {
-                    let centerX = size.width * (vortex == 0 ? 0.72 : 0.25)
-                    let centerY = size.height * (vortex == 0 ? 0.30 : 0.66)
-                    let horizontalDrift = CGFloat(
-                        sin(time * 0.028 + Double(vortex) * 2.0)
-                    ) * size.width * 0.045
-
-                    for arm in 0..<2 {
-                        var spiral = Path()
-                        for step in 0...110 {
-                            let progress = Double(step) / 110
-                            let angle = progress * .pi * 3.2
-                                + time * 0.018
-                                + Double(arm) * (.pi * 2 / 3)
-                            let radius = CGFloat(8) + CGFloat(progress) * min(
-                                size.width * 0.20,
-                                size.height * 0.18
-                            )
-                            let x = centerX + horizontalDrift
-                                + CGFloat(cos(angle)) * radius
-                            let y = centerY
-                                + CGFloat(sin(angle)) * radius * 0.56
-                            if step == 0 {
-                                spiral.move(to: CGPoint(x: x, y: y))
-                            } else {
-                                spiral.addLine(to: CGPoint(x: x, y: y))
-                            }
-                        }
-
-                        var glow = context
-                        glow.addFilter(.blur(radius: 12))
-                        glow.stroke(
-                            spiral,
-                            with: .color(
-                                Color(red: 0.55, green: 0.34, blue: 0.19)
-                                    .opacity(0.018)
-                            ),
-                            lineWidth: 13
-                        )
-                        context.stroke(
-                            spiral,
-                            with: .color(
-                                Color(red: 0.68, green: 0.49, blue: 0.31)
-                                    .opacity(0.028)
-                            ),
-                            lineWidth: 1.8
-                        )
-                    }
-                }
-
-                // Three smooth, flowing sine waves.
-                // Each wave has its own vertical position and phase.
-                for waveIndex in 0..<3 {
+                for waveIndex in 0..<waveCount {
                     let index = Double(waveIndex)
 
-                    // Keep the waves separated vertically.
-                    let centerY = size.height * CGFloat(0.29 + index * 0.125)
+                    // Evenly distribute the waves vertically.
+                    let centerY = size.height * CGFloat(0.23 + index * 0.105)
 
-                    // Slightly offset each wave so they don't move in unison.
-                    let phase = time * 0.045 + index * 0.85
-
-                    // Gentle vertical movement, without changing the wave shape.
-                    let verticalDrift = CGFloat(sin(time * 0.035 + index * 1.2))
-                        * size.height * 0.008
-
+                    // Keep every wave mathematically smooth.
                     let amplitude = size.height * 0.035
-                    let cycles = 1.25
+                    let cycles = 1.0
+
+                    // Slow movement with a slightly different phase per wave.
+                    let phase = time * 0.035 + index * 0.85
 
                     var wavePath = Path()
-
-                    let steps = 180
 
                     for step in 0...steps {
                         let progress = Double(step) / Double(steps)
 
                         let x = CGFloat(progress) * size.width
-
-                        // A clean sine curve with a consistent amplitude.
                         let angle = progress * .pi * 2 * cycles + phase
+
                         let y = centerY
                             + CGFloat(sin(angle)) * amplitude
-                            + verticalDrift
+
+                        let point = CGPoint(x: x, y: y)
 
                         if step == 0 {
-                            wavePath.move(to: CGPoint(x: x, y: y))
+                            wavePath.move(to: point)
                         } else {
-                            wavePath.addLine(to: CGPoint(x: x, y: y))
+                            wavePath.addLine(to: point)
                         }
                     }
 
-                    // Soft, diffused glow beneath each wave.
+                    // Background waves are softer; foreground waves
+                    // are slightly more visible to suggest depth.
+                    let opacity = 0.035 + Double(waveIndex) * 0.009
+
+                    // Soft atmospheric glow.
                     var glow = context
                     glow.addFilter(.blur(radius: 17))
                     glow.stroke(
                         wavePath,
-                        with: .color(CozyTheme.warmAccent.opacity(0.055)),
+                        with: .color(
+                            CozyTheme.warmAccent.opacity(opacity * 0.65)
+                        ),
                         style: StrokeStyle(
                             lineWidth: 15,
                             lineCap: .round,
@@ -830,10 +719,12 @@ private struct TwinklingStars: View {
                         )
                     )
 
-                    // Main wave: delicate and understated.
+                    // Fine, smooth wave line.
                     context.stroke(
                         wavePath,
-                        with: .color(CozyTheme.warmAccent.opacity(0.075)),
+                        with: .color(
+                            CozyTheme.warmAccent.opacity(opacity)
+                        ),
                         style: StrokeStyle(
                             lineWidth: 1.8,
                             lineCap: .round,
@@ -841,7 +732,6 @@ private struct TwinklingStars: View {
                         )
                     )
                 }
-
             }
         }
         .ignoresSafeArea()
