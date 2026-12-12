@@ -139,15 +139,6 @@ struct VideoPlayerSheet: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 5)
             .background {
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.20, green: 0.145, blue: 0.115)
-                            .opacity(0.48),
-                        CozyTheme.background.opacity(0.08)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
             }
 
             // Keep the video at a natural 16:9 ratio.
@@ -173,7 +164,7 @@ struct VideoPlayerSheet: View {
             videoInformation
 
             Rectangle()
-                .fill(Color.white.opacity(0.075))
+                .fill(Color.white.opacity(0.055))
                 .frame(height: 1)
                 .padding(.horizontal, 18)
 
@@ -182,43 +173,14 @@ struct VideoPlayerSheet: View {
         .padding(.vertical, 18)
         .background {
             LinearGradient(
-                stops: [
-                    .init(
-                        color: Color(red: 0.19, green: 0.13, blue: 0.10),
-                        location: 0
-                    ),
-                    .init(
-                        color: Color(red: 0.15, green: 0.105, blue: 0.085),
-                        location: 0.55
-                    ),
-                    .init(
-                        color: Color(red: 0.12, green: 0.09, blue: 0.075),
-                        location: 1
-                    )
+                colors: [
+                    Color(red: 0.19, green: 0.135, blue: 0.105),
+                    Color(red: 0.16, green: 0.115, blue: 0.09),
+                    Color(red: 0.145, green: 0.105, blue: 0.085)
                 ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                startPoint: .top,
+                endPoint: .bottom
             )
-        }
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            CozyTheme.warmAccent.opacity(0.24),
-                            CozyTheme.warmAccent.opacity(0.04),
-                            .clear
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-                .frame(height: 1)
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Color.black.opacity(0.22))
-                .frame(height: 1)
         }
     }
     

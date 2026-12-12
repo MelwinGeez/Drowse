@@ -37,13 +37,13 @@ struct SearchResultsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $showingFilters) {
             SearchFiltersSheet(
-                duration: $selectedDuration,
-                uploadDate: $selectedUploadDate,
-                sort: $selectedSort,
-                onReset: {
-                    selectedDuration = .any
-                    selectedUploadDate = .any
-                    selectedSort = .relevance
+                duration: selectedDuration,
+                uploadDate: selectedUploadDate,
+                sort: selectedSort,
+                onApply: { duration, uploadDate, sort in
+                    selectedDuration = duration
+                    selectedUploadDate = uploadDate
+                    selectedSort = sort
                 }
             )
             .presentationDetents([.medium, .large])
@@ -65,54 +65,8 @@ struct SearchResultsView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Back to search")
-            
+
             Spacer()
-            
-            Button {
-                showingFilters = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "slider.horizontal.3")
-                    
-                    Text("Filters")
-                        .font(.system(size: 13, weight: .semibold))
-                    
-                    if hasActiveFilters {
-                        Circle()
-                            .fill(CozyTheme.warmAccent)
-                            .frame(width: 6, height: 6)
-                    }
-                }
-                .foregroundStyle(
-                    hasActiveFilters
-                    ? CozyTheme.warmAccent
-                    : CozyTheme.textPrimary
-                )
-                .padding(.horizontal, 15)
-                .frame(height: 40)
-                .background {
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color(red: 0.22, green: 0.16, blue: 0.12),
-                                    Color(red: 0.15, green: 0.115, blue: 0.09)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
-                .overlay {
-                    Capsule()
-                        .strokeBorder(
-                            CozyTheme.warmAccent.opacity(0.20),
-                            lineWidth: 0.8
-                        )
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Search filters")
         }
         .padding(.horizontal, 18)
         .padding(.top, 12)
@@ -183,6 +137,58 @@ struct SearchResultsView: View {
         return filtered
     }
     
+    private var filtersButton: some View {
+        Button {
+            showingFilters = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "slider.horizontal.3")
+
+                Text("Filters")
+                    .font(.system(size: 13, weight: .semibold))
+
+                if hasActiveFilters {
+                    Circle()
+                        .fill(CozyTheme.warmAccent)
+                        .frame(width: 6, height: 6)
+                }
+            }
+            .foregroundStyle(
+                hasActiveFilters
+                ? CozyTheme.warmAccent
+                : CozyTheme.textPrimary
+            )
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background {
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.34, green: 0.25, blue: 0.19)
+                                    .opacity(0.52),
+                                Color(red: 0.25, green: 0.19, blue: 0.15)
+                                    .opacity(0.38)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            }
+            .overlay {
+                Capsule()
+                    .strokeBorder(
+                        CozyTheme.warmAccent.opacity(
+                            hasActiveFilters ? 0.34 : 0.15
+                        ),
+                        lineWidth: 0.8
+                    )
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Search filters")
+    }
+    
     // MARK: - Results feed
     
     private var resultsFeed: some View {
@@ -193,19 +199,25 @@ struct SearchResultsView: View {
                         .font(.system(size: 10, weight: .semibold))
                         .tracking(2)
                         .foregroundStyle(CozyTheme.warmAccent)
-                    
+
                     Text(query)
                         .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(CozyTheme.textPrimary)
                         .lineLimit(2)
-                    
+
                     Text("Videos matching your search")
                         .font(.system(size: 12))
                         .foregroundStyle(CozyTheme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, 2)
-                
+
+                HStack {
+                    Spacer()
+                    filtersButton
+                }
+                .padding(.top, -7)
+                .padding(.bottom, -7)
+
                 ForEach(filteredResults) { video in
                     SearchResultVideoCard(
                         video: video,
@@ -519,73 +531,180 @@ struct SearchResultsView: View {
     }
     
     private struct SearchFiltersSheet: View {
-        @Binding var duration: ResultDurationFilter
-        @Binding var uploadDate: ResultDateFilter
-        @Binding var sort: ResultSortFilter
-        
         @Environment(\.dismiss) private var dismiss
-        
-        let onReset: () -> Void
-        
+
+        @State private var duration: ResultDurationFilter
+        @State private var uploadDate: ResultDateFilter
+        @State private var sort: ResultSortFilter
+
+        let onApply: (
+            ResultDurationFilter,
+            ResultDateFilter,
+            ResultSortFilter
+        ) -> Void
+
+        init(
+            duration: ResultDurationFilter,
+            uploadDate: ResultDateFilter,
+            sort: ResultSortFilter,
+            onApply: @escaping (
+                ResultDurationFilter,
+                ResultDateFilter,
+                ResultSortFilter
+            ) -> Void
+        ) {
+            _duration = State(initialValue: duration)
+            _uploadDate = State(initialValue: uploadDate)
+            _sort = State(initialValue: sort)
+            self.onApply = onApply
+        }
+
         var body: some View {
             NavigationStack {
                 ZStack {
                     LinearGradient(
                         colors: [
-                            Color(red: 0.16, green: 0.115, blue: 0.09),
+                            Color(red: 0.17, green: 0.12, blue: 0.095),
                             CozyTheme.background,
-                            Color(red: 0.11, green: 0.085, blue: 0.07)
+                            Color(red: 0.115, green: 0.09, blue: 0.075)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                     .ignoresSafeArea()
-                    
-                    Form {
-                        Section {
-                            Picker("Duration", selection: $duration) {
-                                ForEach(ResultDurationFilter.allCases) { option in
-                                    Text(option.rawValue).tag(option)
-                                }
+
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 27) {
+                            filterSection(
+                                title: "Duration",
+                                subtitle: "Choose how long the video should be"
+                            ) {
+                                selectionMenu(
+                                    title: duration.rawValue,
+                                    options: ResultDurationFilter.allCases,
+                                    selection: $duration
+                                )
                             }
-                            
-                            Picker("Upload date", selection: $uploadDate) {
-                                ForEach(ResultDateFilter.allCases) { option in
-                                    Text(option.rawValue).tag(option)
-                                }
+
+                            filterSection(
+                                title: "Upload date",
+                                subtitle: "Choose when the video was uploaded"
+                            ) {
+                                selectionMenu(
+                                    title: uploadDate.rawValue,
+                                    options: ResultDateFilter.allCases,
+                                    selection: $uploadDate
+                                )
                             }
-                            
-                            Picker("Sort by", selection: $sort) {
-                                ForEach(ResultSortFilter.allCases) { option in
-                                    Text(option.rawValue).tag(option)
-                                }
+
+                            filterSection(
+                                title: "Sort by",
+                                subtitle: "Choose how results are ordered"
+                            ) {
+                                selectionMenu(
+                                    title: sort.rawValue,
+                                    options: ResultSortFilter.allCases,
+                                    selection: $sort
+                                )
                             }
-                        } header: {
-                            Text("Refine your search")
-                                .foregroundStyle(CozyTheme.warmAccent)
-                        } footer: {
-                            Text("These filters apply to the results currently loaded.")
-                                .foregroundStyle(CozyTheme.textSecondary)
+
+                            Button {
+                                duration = .any
+                                uploadDate = .any
+                                sort = .relevance
+                            } label: {
+                                Text("Reset filters")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(CozyTheme.warmAccent)
+                            }
+                            .buttonStyle(.plain)
+
+                            Text("Filters apply to the results currently loaded.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(CozyTheme.textSecondary.opacity(0.75))
                         }
-                        
-                        Section {
-                            Button("Reset all filters", action: onReset)
-                                .foregroundStyle(CozyTheme.warmAccent)
-                        }
+                        .padding(.horizontal, 23)
+                        .padding(.top, 25)
+                        .padding(.bottom, 30)
                     }
-                    .scrollContentBackground(.hidden)
+                    .scrollIndicators(.hidden)
                 }
                 .navigationTitle("Filters")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Done") {
+                        Button {
+                            onApply(duration, uploadDate, sort)
                             dismiss()
+                        } label: {
+                            Text("Apply")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(CozyTheme.warmAccent)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 4)
                         }
-                        .foregroundStyle(CozyTheme.warmAccent)
+                        .buttonStyle(.plain)
                     }
                 }
             }
+        }
+
+        private func filterSection<Content: View>(
+            title: String,
+            subtitle: String,
+            @ViewBuilder content: () -> Content
+        ) -> some View {
+            VStack(alignment: .leading, spacing: 9) {
+                Text(title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(CozyTheme.textPrimary)
+
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(CozyTheme.textSecondary)
+
+                content()
+                    .padding(.top, 3)
+            }
+        }
+
+        private func selectionMenu<Option: RawRepresentable & CaseIterable & Identifiable>(
+            title: String,
+            options: Option.AllCases,
+            selection: Binding<Option>
+        ) -> some View
+        where
+            Option.RawValue == String,
+            Option.AllCases: RandomAccessCollection,
+            Option.AllCases.Element == Option {
+            Menu {
+                ForEach(options) { option in
+                    Button {
+                        selection.wrappedValue = option
+                    } label: {
+                        if selection.wrappedValue.id == option.id {
+                            Label(option.rawValue, systemImage: "checkmark")
+                        } else {
+                            Text(option.rawValue)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(CozyTheme.textPrimary)
+
+                    Spacer()
+
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(CozyTheme.warmAccent)
+                }
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 }

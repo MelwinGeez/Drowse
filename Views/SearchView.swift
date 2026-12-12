@@ -30,6 +30,10 @@ struct SearchView: View {
 
     @State private var suggestionIndex = 0
     @State private var suggestionVisible = true
+    @State private var liveSuggestions: [String] = []
+    @State private var autocompleteTask: Task<Void, Never>?
+
+    private let suggestionService = YouTubeSuggestionService()
 
     private let youtubeService = YouTubeService()
 
@@ -90,11 +94,14 @@ struct SearchView: View {
                 searchBar
                     .padding(.top, 18)
 
-                if searchText.isEmpty {
+                if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     idleSuggestions
                         .padding(.top, 28)
                         .frame(maxHeight: .infinity)
-
+                } else if !liveSuggestions.isEmpty {
+                    autocompleteSuggestions
+                        .padding(.top, 22)
+                        .frame(maxHeight: .infinity, alignment: .top)
                 } else {
                     typingPreview
                         .padding(.top, 35)
@@ -146,7 +153,94 @@ struct SearchView: View {
             searchTask?.cancel()
             suggestionTask?.cancel()
             focusTask?.cancel()
+            autocompleteTask?.cancel()
             searchFocused = false
+        }
+        .onChange(of: searchText) { _, newValue in
+            updateAutocomplete(for: newValue)
+        }
+    }
+    
+    // MARK: - YouTube autocomplete
+
+    private var autocompleteSuggestions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(liveSuggestions, id: \.self) { suggestion in
+                Button {
+                    autocompleteTask?.cancel()
+                    searchFocused = false
+                    searchText = suggestion
+                    liveSuggestions = []
+                    startSearch()
+                } label: {
+                    HStack(spacing: 13) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 14, weight: .regular))
+                            .foregroundStyle(CozyTheme.warmAccent.opacity(0.8))
+
+                        Text(suggestion)
+                            .font(.system(size: 15, weight: .regular))
+                            .foregroundStyle(CozyTheme.textPrimary)
+                            .lineLimit(1)
+
+                        Spacer()
+
+                        Image(systemName: "arrow.up.left")
+                            .font(.system(size: 11))
+                            .foregroundStyle(CozyTheme.textSecondary.opacity(0.6))
+                    }
+                    .padding(.vertical, 15)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Rectangle()
+                    .fill(Color.white.opacity(0.07))
+                    .frame(height: 1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 5)
+    }
+
+    private func updateAutocomplete(for text: String) {
+        autocompleteTask?.cancel()
+
+        let query = text.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        guard query.count >= 2 else {
+            liveSuggestions = []
+            return
+        }
+
+        autocompleteTask = Task {
+            do {
+                // Wait briefly so we don't request suggestions for every keystroke.
+                try await Task.sleep(for: .milliseconds(300))
+
+                guard !Task.isCancelled else { return }
+
+                let suggestions = try await suggestionService.fetchSuggestions(
+                    for: query
+                )
+
+                guard !Task.isCancelled else { return }
+
+                // Ignore responses for text that has since changed.
+                guard searchText.trimmingCharacters(
+                    in: .whitespacesAndNewlines
+                ) == query else {
+                    return
+                }
+
+                liveSuggestions = suggestions
+
+            } catch {
+                guard !Task.isCancelled else { return }
+                liveSuggestions = []
+            }
         }
     }
 

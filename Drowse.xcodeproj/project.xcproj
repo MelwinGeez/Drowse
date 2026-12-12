@@ -70,6 +70,7 @@
       "kind": "group",
       "path": "Services",
       "children": [
+        { "path": "YouTubeSuggestionService.swift", "target-membership": [ "Drowse/compile-sources" ] },
         { "path": "YouTubeService.swift", "target-membership": [ "Drowse/compile-sources" ] },
       ],
     }, {
