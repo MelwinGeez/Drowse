@@ -2,6 +2,11 @@
 //  Drowse
 //  Created by Melwin Gustafsson on 2026-12-06.
 
+
+//  ContentView.swift
+//  Drowse
+//  Created by Melwin Gustafsson on 2026-12-06.
+
 import SwiftUI
 import OSLog
 
@@ -14,12 +19,18 @@ struct ContentView: View {
     @State private var isSearchResultsPresented = false
     @State private var searchQuery = ""
     @State private var searchResults: [SleepVideo] = []
-    
+
     private let searchLogger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "Drowse",
         category: "SearchTransition"
     )
-    
+
+    // MARK: - Search and navigation state
+
+    private var isSearchLandingVisible: Bool {
+        isSearchPresented && !isSearchResultsPresented
+    }
+
     private var isBottomNavigationAllowed: Bool {
         !isSearchPresented || isSearchResultsPresented
     }
@@ -33,14 +44,6 @@ struct ContentView: View {
                 .blur(radius: blur)
                 .opacity(opacity)
         }
-    }
-    
-    private var isSearchLandingVisible: Bool {
-        isSearchPresented && !isSearchResultsPresented
-    }
-    
-    private var isBottomNavigationAllowed: Bool {
-        !isSearchPresented || isSearchResultsPresented
     }
 
     var body: some View {
@@ -125,15 +128,14 @@ struct ContentView: View {
                     .zIndex(5)
                 }
             }
-            
-            // Blur the complete app interface behind Search.
-                .blur(radius: isSearchLandingVisible ? 14 : 0)
-                .opacity(isSearchLandingVisible ? 0.72 : 1)
-                .allowsHitTesting(!isSearchLandingVisible)
-                .animation(
-                    .easeInOut(duration: 0.8),
-                    value: isSearchLandingVisible
-                )
+            // Blur the app behind the Search landing page only.
+            .blur(radius: isSearchLandingVisible ? 14 : 0)
+            .opacity(isSearchLandingVisible ? 0.72 : 1)
+            .allowsHitTesting(!isSearchLandingVisible)
+            .animation(
+                .easeInOut(duration: 0.8),
+                value: isSearchLandingVisible
+            )
 
             // MARK: - Search landing page
             if isSearchLandingVisible {
@@ -185,9 +187,9 @@ struct ContentView: View {
                 .transition(.opacity)
                 .zIndex(20)
             }
-        
-        // MARK: - Bottom navigation
+        } // End of main ZStack
 
+        // MARK: - Bottom navigation
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BottomNavigationBar(
                 selectedTab: store.selectedTab,
@@ -206,13 +208,13 @@ struct ContentView: View {
                 y: isBottomNavigationVisible && isBottomNavigationAllowed ? 0 : 90
             )
             .opacity(
-                isBottomNavigationVisible && !isSearchPresented ? 1 : 0
+                isBottomNavigationVisible && isBottomNavigationAllowed ? 1 : 0
             )
             .blur(
-                radius: isBottomNavigationVisible && !isSearchPresented ? 0 : 9
+                radius: isBottomNavigationVisible && isBottomNavigationAllowed ? 0 : 9
             )
             .allowsHitTesting(
-                isBottomNavigationVisible && !isSearchPresented
+                isBottomNavigationVisible && isBottomNavigationAllowed
             )
             .animation(
                 .easeInOut(duration: 0.3),
