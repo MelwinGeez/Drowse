@@ -44,8 +44,8 @@ struct SearchView: View {
     var body: some View {
         ZStack {
             StarrySearchBackground()
-                .blur(radius: 6)
-                .overlay(Color.black.opacity(0.28))
+                .blur(radius: 1.2)
+                .overlay(Color.black.opacity(0.10))
 
             VStack(spacing: 0) {
                 navigationHeader
@@ -78,6 +78,28 @@ struct SearchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .all)
         .preferredColorScheme(.dark)
+        .background {
+            GeometryReader { geometry in
+                Color.clear
+                    .onAppear {
+                        print(
+                            """
+                            [Drowse Search] Appeared.
+                            Size: \(geometry.size)
+                            """
+                        )
+                    }
+                    .onChange(of: geometry.size) { oldSize, newSize in
+                        print(
+                            """
+                            [Drowse Search] SIZE CHANGED
+                            Old: \(oldSize)
+                            New: \(newSize)
+                            """
+                        )
+                    }
+            }
+        }
         .onAppear {
             startSuggestionRotation()
 
@@ -89,6 +111,7 @@ struct SearchView: View {
             }
         }
         .onDisappear {
+            print("[Drowse Search] onDisappear fired")
             searchTask?.cancel()
             suggestionTask?.cancel()
             focusTask?.cancel()
@@ -155,9 +178,15 @@ struct SearchView: View {
     }
 
     private func dismissSearch() {
+        print("[Drowse Search] Close button tapped")
+        print("[Drowse Search] Search text: \(searchText)")
+        print("[Drowse Search] Submitted search: \(hasSubmittedSearch)")
+
         searchTask?.cancel()
         focusTask?.cancel()
         searchFocused = false
+
+        print("[Drowse Search] Calling onDismiss()")
         onDismiss()
     }
 
@@ -258,26 +287,15 @@ struct SearchView: View {
 
     private var idleSuggestions: some View {
         VStack(spacing: 13) {
-            Text("A little inspiration")
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(2.2)
-                .foregroundStyle(.white.opacity(0.68))
-
             Text(suggestions[suggestionIndex])
                 .font(.system(size: 19, weight: .regular))
-                .foregroundStyle(
-                    CozyTheme.textPrimary.opacity(0.94)
-                )
+                .foregroundStyle(CozyTheme.textPrimary.opacity(0.94))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .frame(maxWidth: 310)
+                .frame(height: 58)
                 .opacity(suggestionVisible ? 1 : 0)
-                .blur(radius: suggestionVisible ? 0 : 5)
-                .animation(
-                    .easeInOut(duration: 1.25),
-                    value: suggestionVisible
-                )
-
+                .blur(radius: suggestionVisible ? 0 : 18)
         }
         .frame(maxWidth: .infinity)
     }
@@ -297,13 +315,13 @@ struct SearchView: View {
                     continue
                 }
 
-                // Complete the outgoing fade before changing the sentence.
-                withAnimation(.easeInOut(duration: 0.7)) {
+                // Fade and heavily blur the old sentence.
+                withAnimation(.easeInOut(duration: 0.85)) {
                     suggestionVisible = false
                 }
 
                 do {
-                    try await Task.sleep(for: .milliseconds(740))
+                    try await Task.sleep(for: .milliseconds(900))
                 } catch {
                     return
                 }
@@ -314,9 +332,11 @@ struct SearchView: View {
                     continue
                 }
 
+                // Change the text only after it has completely disappeared.
                 suggestionIndex = (suggestionIndex + 1) % suggestions.count
 
-                withAnimation(.easeInOut(duration: 0.9)) {
+                // Reveal the new sentence.
+                withAnimation(.easeInOut(duration: 1.0)) {
                     suggestionVisible = true
                 }
             }
@@ -325,78 +345,23 @@ struct SearchView: View {
 
     // MARK: - Live search suggestions
 
-    private let searchCompletions = [
-        "rain sounds for sleeping", "rain on a cabin roof",
-        "rain and thunder at night", "cozy gaming no commentary",
-        "longplay games for sleep", "ocean waves and distant wind",
-        "fireplace ambience", "space documentary with calm narration",
-        "soft white noise", "night forest ambience",
-        "lofi music for sleeping", "relaxing underwater exploration"
-    ]
-
-    private var matchingCompletions: [String] {
-        let query = searchText
-            .split(whereSeparator: \.isWhitespace)
-            .last?
-            .lowercased() ?? ""
-
-        guard query.count >= 2 else { return [] }
-
-        return Array(
-            searchCompletions.filter { suggestion in
-                suggestion.split(separator: " ").contains { $0.hasPrefix(query) }
-            }.prefix(4)
-        )
-    }
-
     private var typingPreview: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            Text(matchingCompletions.isEmpty ? "KEEP EXPLORING" : "SUGGESTED SEARCHES")
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(2)
-                .foregroundStyle(.white.opacity(0.62))
+        VStack(spacing: 10) {
+            Image(systemName: "sparkle.magnifyingglass")
+                .font(.system(size: 22, weight: .light))
+                .foregroundStyle(CozyTheme.warmAccent.opacity(0.75))
 
-            if matchingCompletions.isEmpty {
-                Text("Keep typing to discover related searches.")
-                    .font(.system(size: 15))
-                    .foregroundStyle(CozyTheme.textPrimary.opacity(0.78))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                ForEach(matchingCompletions, id: \.self) { completion in
-                    Button {
-                        searchText = completion
-                        startSearch()
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(CozyTheme.warmAccent)
-                            Text(completion)
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(CozyTheme.textPrimary)
-                                .lineLimit(1)
-                            Spacer()
-                            Image(systemName: "arrow.up.left")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(CozyTheme.textSecondary)
-                        }
-                        .padding(.vertical, 11)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            Text("Find your next quiet moment")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(CozyTheme.textPrimary.opacity(0.85))
+
+            Text("Search for a video, creator, game or sound.")
+                .font(.system(size: 12))
+                .foregroundStyle(CozyTheme.textSecondary)
+                .multilineTextAlignment(.center)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 18)
-                .fill(.white.opacity(0.035))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18)
-                        .strokeBorder(.white.opacity(0.07), lineWidth: 1)
-                }
-        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 12)
     }
 
     // MARK: - Search feed
@@ -694,23 +659,13 @@ private struct StarrySearchBackground: View {
 
             RadialGradient(
                 colors: [
-                    Color(red: 0.30, green: 0.19, blue: 0.11).opacity(0.13),
-                    Color(red: 0.20, green: 0.13, blue: 0.08).opacity(0.07),
+                    Color(red: 0.20, green: 0.14, blue: 0.38).opacity(0.20),
+                    Color(red: 0.12, green: 0.10, blue: 0.24).opacity(0.08),
                     .clear
                 ],
-                center: .init(x: 0.48, y: 0.42),
-                startRadius: 4,
-                endRadius: 520
-            )
-
-            RadialGradient(
-                colors: [
-                    Color(red: 0.42, green: 0.25, blue: 0.13).opacity(0.055),
-                    .clear
-                ],
-                center: .init(x: 0.95, y: 0.18),
-                startRadius: 0,
-                endRadius: 360
+                center: .init(x: 0.72, y: 0.38),
+                startRadius: 10,
+                endRadius: 470
             )
 
             TwinklingStars()

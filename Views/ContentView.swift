@@ -3,6 +3,7 @@
 //  Created by Melwin Gustafsson on 2026-12-06.
 
 import SwiftUI
+import OSLog
 
 struct ContentView: View {
     @ObservedObject var store: DrowseStore
@@ -10,6 +11,11 @@ struct ContentView: View {
     @State private var showFloatingCategories = false
     @State private var isBottomNavigationVisible = true
     @State private var isSearchPresented = false
+    
+    private let searchLogger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "Drowse",
+        category: "SearchTransition"
+    )
 
     private struct PageBlurFade: ViewModifier {
         let blur: CGFloat
@@ -118,9 +124,13 @@ struct ContentView: View {
                 SearchView(
                     store: store,
                     onDismiss: {
+                        searchLogger.debug("Search onDismiss callback received")
+
                         withAnimation(.easeInOut(duration: 0.8)) {
                             isSearchPresented = false
                         }
+
+                        searchLogger.debug("Search dismissal animation started")
                     }
                 )
                 .compositingGroup()
@@ -128,6 +138,17 @@ struct ContentView: View {
                 .zIndex(20)
             }
         }
+        
+        .onChange(of: isSearchPresented) { oldValue, newValue in
+            searchLogger.debug(
+                """
+                Search visibility changed:
+                \(oldValue ? "VISIBLE" : "HIDDEN") ->
+                \(newValue ? "VISIBLE" : "HIDDEN")
+                """
+            )
+        }
+        
         // MARK: - Bottom navigation
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BottomNavigationBar(
