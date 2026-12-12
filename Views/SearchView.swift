@@ -179,7 +179,7 @@ struct SearchView: View {
                             .foregroundStyle(CozyTheme.warmAccent.opacity(0.8))
 
                         Text(suggestion)
-                            .font(.system(size: 15, weight: .regular))
+                            .font(.system(size: 15, weight: .medium, design: .rounded))
                             .foregroundStyle(CozyTheme.textPrimary)
                             .lineLimit(1)
 
@@ -263,15 +263,17 @@ struct SearchView: View {
     }
 
     private func dismissSearch() {
-        print("[Drowse Search] Close button tapped")
-        print("[Drowse Search] Search text: \(searchText)")
-        print("[Drowse Search] Submitted search: \(hasSubmittedSearch)")
-
         searchTask?.cancel()
+        autocompleteTask?.cancel()
         focusTask?.cancel()
-        searchFocused = false
 
-        print("[Drowse Search] Calling onDismiss()")
+        searchFocused = false
+        searchText = ""
+        liveSuggestions = []
+        results = []
+        errorMessage = nil
+        hasSubmittedSearch = false
+
         onDismiss()
     }
 

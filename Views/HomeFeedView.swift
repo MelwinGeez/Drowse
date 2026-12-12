@@ -251,23 +251,50 @@ struct HomeFeedView: View {
     }
 
     private var floatingCategoryBar: some View {
-        ScrollView(.horizontal) {
-            categoryPills
-                .padding(.horizontal, 20)
-                .padding(.vertical, 9)
-        }
-        .scrollIndicators(.hidden)
-        .mask {
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .black, location: 0.08),
-                    .init(color: .black, location: 0.92),
-                    .init(color: .clear, location: 1.0)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
+        HStack(spacing: 0) {
+            ScrollView(.horizontal) {
+                categoryPills
+                    .padding(.leading, 20)
+                    .padding(.vertical, 9)
+            }
+            .scrollIndicators(.hidden)
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .black, location: 0.08),
+                        .init(color: .black, location: 0.96),
+                        .init(color: .clear, location: 1.0)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            }
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.8)) {
+                    isSearchPresented = true
+                }
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(CozyTheme.textPrimary)
+                    .frame(width: 42, height: 42)
+                    .background {
+                        Circle()
+                            .fill(Color.white.opacity(0.055))
+                    }
+                    .overlay {
+                        Circle()
+                            .strokeBorder(
+                                Color.white.opacity(0.12),
+                                lineWidth: 0.7
+                            )
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Search Drowse")
+            .padding(.trailing, 16)
         }
         .padding(.top, 14)
         .padding(.bottom, 28)
@@ -291,7 +318,6 @@ struct HomeFeedView: View {
         .zIndex(10)
     }
 
-    
     private var categoryPills: some View {
         HStack(spacing: 9) {
             ForEach(SleepCategory.allCases) { category in
@@ -438,12 +464,6 @@ struct HomeFeedView: View {
                         .tint(CozyTheme.warmAccent)
                         .frame(maxWidth: .infinity)
                 }
-            }
-            
-            if let message = store.feedStatusNote {
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(CozyTheme.textSecondary)
             }
             
             LazyVStack(spacing: 17) {

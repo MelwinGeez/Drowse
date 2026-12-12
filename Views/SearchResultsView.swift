@@ -574,39 +574,28 @@ struct SearchResultsView: View {
                     .ignoresSafeArea()
 
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 27) {
-                            filterSection(
+                        VStack(alignment: .leading, spacing: 0) {
+                            filterRow(
                                 title: "Duration",
-                                subtitle: "Choose how long the video should be"
-                            ) {
-                                selectionMenu(
-                                    title: duration.rawValue,
-                                    options: ResultDurationFilter.allCases,
-                                    selection: $duration
-                                )
-                            }
+                                selection: $duration,
+                                options: ResultDurationFilter.allCases
+                            )
 
-                            filterSection(
+                            filterDivider
+
+                            filterRow(
                                 title: "Upload date",
-                                subtitle: "Choose when the video was uploaded"
-                            ) {
-                                selectionMenu(
-                                    title: uploadDate.rawValue,
-                                    options: ResultDateFilter.allCases,
-                                    selection: $uploadDate
-                                )
-                            }
+                                selection: $uploadDate,
+                                options: ResultDateFilter.allCases
+                            )
 
-                            filterSection(
+                            filterDivider
+
+                            filterRow(
                                 title: "Sort by",
-                                subtitle: "Choose how results are ordered"
-                            ) {
-                                selectionMenu(
-                                    title: sort.rawValue,
-                                    options: ResultSortFilter.allCases,
-                                    selection: $sort
-                                )
-                            }
+                                selection: $sort,
+                                options: ResultSortFilter.allCases
+                            )
 
                             Button {
                                 duration = .any
@@ -618,10 +607,12 @@ struct SearchResultsView: View {
                                     .foregroundStyle(CozyTheme.warmAccent)
                             }
                             .buttonStyle(.plain)
+                            .padding(.top, 24)
 
                             Text("Filters apply to the results currently loaded.")
                                 .font(.system(size: 11))
                                 .foregroundStyle(CozyTheme.textSecondary.opacity(0.75))
+                                .padding(.top, 12)
                         }
                         .padding(.horizontal, 23)
                         .padding(.top, 25)
@@ -639,9 +630,22 @@ struct SearchResultsView: View {
                         } label: {
                             Text("Apply")
                                 .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(CozyTheme.warmAccent)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 4)
+                                .foregroundStyle(CozyTheme.textPrimary)
+                                .frame(minWidth: 88, minHeight: 34)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .fill(
+                                            Color(red: 0.42, green: 0.29, blue: 0.20)
+                                                .opacity(0.48)
+                                        )
+                                }
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .strokeBorder(
+                                            Color.white.opacity(0.10),
+                                            lineWidth: 0.7
+                                        )
+                                }
                         }
                         .buttonStyle(.plain)
                     }
@@ -649,34 +653,23 @@ struct SearchResultsView: View {
             }
         }
 
-        private func filterSection<Content: View>(
-            title: String,
-            subtitle: String,
-            @ViewBuilder content: () -> Content
-        ) -> some View {
-            VStack(alignment: .leading, spacing: 9) {
-                Text(title)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(CozyTheme.textPrimary)
-
-                Text(subtitle)
-                    .font(.system(size: 12))
-                    .foregroundStyle(CozyTheme.textSecondary)
-
-                content()
-                    .padding(.top, 3)
-            }
+        private var filterDivider: some View {
+            Rectangle()
+                .fill(Color.white.opacity(0.12))
+                .frame(height: 1)
+                .padding(.vertical, 3)
         }
 
-        private func selectionMenu<Option: RawRepresentable & CaseIterable & Identifiable>(
+        private func filterRow<Option: RawRepresentable & CaseIterable & Identifiable>(
             title: String,
-            options: Option.AllCases,
-            selection: Binding<Option>
+            selection: Binding<Option>,
+            options: Option.AllCases
         ) -> some View
         where
             Option.RawValue == String,
             Option.AllCases: RandomAccessCollection,
             Option.AllCases.Element == Option {
+
             Menu {
                 ForEach(options) { option in
                     Button {
@@ -690,18 +683,24 @@ struct SearchResultsView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 10) {
-                    Text(title)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(CozyTheme.textPrimary)
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(title)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(CozyTheme.textPrimary)
 
-                    Spacer()
+                        Text(selection.wrappedValue.rawValue)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(CozyTheme.warmAccent)
+                    }
+
+                    Spacer(minLength: 12)
 
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(CozyTheme.warmAccent)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(CozyTheme.textSecondary.opacity(0.8))
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 17)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

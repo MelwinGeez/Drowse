@@ -159,9 +159,10 @@ struct ContentView: View {
                         }
                     }
                 )
-                .compositingGroup()
-                .transition(.opacity)
-                .zIndex(20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CozyTheme.background.ignoresSafeArea())
+                    .transition(.opacity)
+                    .zIndex(20)
             }
 
             // MARK: - Independent search results page
@@ -173,6 +174,8 @@ struct ContentView: View {
                     onBack: {
                         withAnimation(.easeInOut(duration: 0.55)) {
                             isSearchResultsPresented = false
+                            searchQuery = ""
+                            searchResults = []
                         }
                     },
                     onSelectTab: { tab in
@@ -197,6 +200,9 @@ struct ContentView: View {
                     withAnimation(.easeInOut(duration: 0.32)) {
                         isSearchResultsPresented = false
                         isSearchPresented = false
+
+                        searchQuery = ""
+                        searchResults = []
 
                         store.selectedTab = tab
                         store.collapsePlayer()
