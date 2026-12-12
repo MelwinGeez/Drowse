@@ -129,7 +129,7 @@ struct ContentView: View {
                         // Search results feed
                         SearchResultsView(
                             store: store,
-                            query: searchText,
+                            query: searchQuery,
                             results: searchResults,
                             onBack: {
                                 withAnimation(.easeInOut(duration: 0.55)) {
@@ -141,7 +141,7 @@ struct ContentView: View {
                         // Search landing page
                         SearchView(
                             store: store,
-                            searchText: $searchText,
+                            searchText: $searchQuery,
                             onDismiss: {
                                 searchLogger.debug("Search dismissed")
 
@@ -151,7 +151,7 @@ struct ContentView: View {
                                 }
                             },
                             onSearchResults: { results, query in
-                                searchText = query
+                                searchQuery = query
                                 searchResults = results
 
                                 withAnimation(.easeInOut(duration: 0.55)) {

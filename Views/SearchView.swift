@@ -543,15 +543,16 @@ struct SearchView: View {
 
         } catch {
             guard !Task.isCancelled else { return }
-            
-            await MainActor.run {
-                errorMessage = error.localizedDescription
-                isSearching = false
-            }
+
+            errorMessage = error.localizedDescription
+            isSearching = false
         }
+    } // Closes performSearch(query:)
 
     @MainActor
-    private func makeSearchVideos(from items: [YouTubeSearchItem]) async -> [SleepVideo] {
+    private func makeSearchVideos(
+        from items: [YouTubeSearchItem]
+    ) async -> [SleepVideo] {
         let videoIDs = items.compactMap { $0.id.videoId }
         let metadata = (try? await youtubeService.fetchMetadata(videoIDs: videoIDs)) ?? [:]
 
@@ -661,46 +662,68 @@ private struct TwinklingStars: View {
             Canvas { context, size in
                 let time = timeline.date.timeIntervalSinceReferenceDate
 
-                // Slow, painterly horizontal spiral bands inspired by Starry Night.
+                // MARK: - Flowing horizontal waves with curling crests
+
                 for band in 0..<2 {
-                    let phase = time * 0.035 + Double(band) * 1.15
-                    let yBase = size.height * CGFloat(0.22 + Double(band) * 0.135)
-                    let drift = CGFloat(sin(phase)) * size.width * 0.13
+                    let b = Double(band)
+                    let phase = time * 0.045 + b * 1.35
+
+                    let yBase = size.height * CGFloat(0.22 + b * 0.135)
+
+                    let gentleTilt =
+                        CGFloat(sin(phase * 0.35)) * size.height * 0.015
+
                     var swirl = Path()
-                    for step in 0...90 {
-                        let t = Double(step) / 90
-                        let x = CGFloat(t) * size.width
-                        let envelope = sin(t * .pi)
-                        let wave = sin(t * .pi * 2.2 + phase) * 26
-                            + sin(t * .pi * 4.1 - phase * 0.7) * 9
-                        let y = CGFloat(yBase) + CGFloat(wave) * CGFloat(envelope)
-                            + drift * CGFloat(t - 0.5)
+                    let steps = 140
+
+                    for step in 0...steps {
+                        let t = Double(step) / Double(steps)
+                        let edgeFade = pow(sin(t * .pi), 0.65)
+
+                        // Primary wave and secondary harmonic.
+                        let primaryWave = sin(t * .pi * 3.0 - phase)
+                        let secondaryWave =
+                            0.35 * sin(t * .pi * 6.0 - phase * 1.45 + b)
+
+                        let ampY = size.height * 0.032 * edgeFade
+                        let dy = (primaryWave + secondaryWave) * ampY
+
+                        // Gentle sideways curling of the wave crests.
+                        let curlStrength = 0.42 * edgeFade
+                        let curlX =
+                            -cos(t * .pi * 3.0 - phase) * ampY * curlStrength
+
+                        let x = CGFloat(t) * size.width + CGFloat(curlX)
+                        let y = yBase
+                            + CGFloat(dy)
+                            + gentleTilt * CGFloat(t - 0.5)
+
+                        let point = CGPoint(x: x, y: y)
+
                         if step == 0 {
-                            swirl.move(to: CGPoint(x: x, y: y))
+                            swirl.move(to: point)
                         } else {
-                            swirl.addLine(to: CGPoint(x: x, y: y))
+                            swirl.addLine(to: point)
                         }
                     }
 
+                    // Soft, wide atmospheric glow.
                     var glow = context
                     glow.addFilter(.blur(radius: 15))
                     glow.stroke(
                         swirl,
-                        with: .color(
-                            CozyTheme.textSecondary
-                                .opacity(0.018)
-                        ),
+                        with: .color(CozyTheme.warmAccent.opacity(0.035)),
                         lineWidth: 18
                     )
+
+                    // Fine, painterly amber line.
                     context.stroke(
                         swirl,
-                        with: .color(
-                            Color(red: 0.67, green: 0.48, blue: 0.31)
-                                .opacity(0.025)
-                        ),
+                        with: .color(CozyTheme.warmAccent.opacity(0.055)),
                         lineWidth: 2.2
                     )
                 }
+
 
                 // Two broad, slowly drifting vortices give the sky
                 // a more recognisable Starry Night-style whirl.
@@ -771,8 +794,8 @@ private struct TwinklingStars: View {
                     let intensity = 0.08 + wave * 0.24
                     let isFourPoint = index % 18 == 0
                     let tint: Color = index % 11 == 0
-                        ? Color(red: 1.0, green: 0.83, blue: 0.66)
-                        : .white
+                        ? CozyTheme.warmAccent
+                        : CozyTheme.textSecondary
 
                     if isFourPoint {
                         let radius: CGFloat = index % 36 == 0 ? 2.8 : 1.8
