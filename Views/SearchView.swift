@@ -6,11 +6,14 @@ import SwiftUI
 
 struct SearchView: View {
     @ObservedObject var store: DrowseStore
+    
+    @Binding var searchText: String
+    
     let onDismiss: () -> Void
+    let onSearchResults: ([SleepVideo], String) -> Void
 
     @FocusState private var searchFocused: Bool
 
-    @State private var searchText = ""
     @State private var results: [SleepVideo] = []
     @State private var isSearching = false
     @State private var hasSubmittedSearch = false
@@ -54,12 +57,7 @@ struct SearchView: View {
                 searchBar
                     .padding(.top, 18)
 
-                if hasSubmittedSearch {
-                    resultsView
-                        .padding(.top, 25)
-                        .frame(maxHeight: .infinity)
-
-                } else if searchText.isEmpty {
+                if searchText.isEmpty {
                     idleSuggestions
                         .padding(.top, 28)
                         .frame(maxHeight: .infinity)
@@ -74,7 +72,7 @@ struct SearchView: View {
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color.black)
+        .background(CozyTheme.background)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .all)
         .preferredColorScheme(.dark)
@@ -123,57 +121,17 @@ struct SearchView: View {
 
     private var navigationHeader: some View {
         HStack {
-            if hasSubmittedSearch {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.55)) {
-                        hasSubmittedSearch = false
-                        results = []
-                        errorMessage = nil
-                    }
-
-                    searchFocused = true
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 15, weight: .semibold))
-
-                        Text("Back")
-                            .font(.system(size: 14, weight: .medium))
-                    }
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(height: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            } else {
-                Spacer()
-                    .frame(width: 60)
-            }
-
-            Spacer()
-
-            Button {
-                dismissSearch()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+            Button(action: dismissSearch) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(CozyTheme.textPrimary)
                     .frame(width: 44, height: 44)
-                    .background {
-                        Circle()
-                            .fill(.ultraThinMaterial)
-                    }
-                    .overlay {
-                        Circle()
-                            .strokeBorder(
-                                .white.opacity(0.20),
-                                lineWidth: 0.8
-                            )
-                    }
-                    .contentShape(Circle())
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Close search")
+            .accessibilityLabel("Back")
+
+            Spacer()
         }
     }
 
@@ -521,10 +479,6 @@ struct SearchView: View {
         searchTask?.cancel()
         searchFocused = false
 
-        withAnimation(.easeInOut(duration: 0.55)) {
-            hasSubmittedSearch = true
-        }
-
         searchTask = Task {
             await performSearch(query: query)
         }
@@ -542,33 +496,59 @@ struct SearchView: View {
 
         do {
             let response = try await youtubeService.searchVideos(
-                query: query, maxResults: 50
+                query: query,
+                maxResults: 50
             )
-            guard !Task.isCancelled else { return }
-            nextPageToken = response.nextPageToken
-            let mappedResults = await makeSearchVideos(from: response.items)
+
             guard !Task.isCancelled else { return }
 
+            nextPageToken = response.nextPageToken
+
+            let mappedResults = await makeSearchVideos(from: response.items)
+
+            guard !Task.isCancelled else { return }
+
+            // Sort by the requested duration when the query includes one.
+            // Otherwise, preserve YouTube's original result order.
+            let finalResults: [SleepVideo]
+
             if let requestedDuration = Self.requestedDurationSeconds(in: query) {
-                results = mappedResults.sorted { first, second in
-                    let a = first.durationSeconds.map { abs($0 - requestedDuration) } ?? Int.max
-                    let b = second.durationSeconds.map { abs($0 - requestedDuration) } ?? Int.max
+                finalResults = mappedResults.sorted { first, second in
+                    let a = first.durationSeconds.map {
+                        abs($0 - requestedDuration)
+                    } ?? Int.max
+
+                    let b = second.durationSeconds.map {
+                        abs($0 - requestedDuration)
+                    } ?? Int.max
+
                     return a < b
                 }
             } else {
-                // Search is explicit intent: do not silently apply the home-feed
-                // duration cap to these results.
-                results = mappedResults
+                finalResults = mappedResults
             }
 
-            withAnimation(.easeOut(duration: 0.85)) {
+            guard !Task.isCancelled else { return }
+
+            // Update the landing page state and navigate to the results feed.
+            await MainActor.run {
+                results = finalResults
+                isSearching = false
                 isResultsRevealed = true
+
+                withAnimation(.easeOut(duration: 0.85)) {
+                    onSearchResults(finalResults, query)
+                }
             }
+
         } catch {
             guard !Task.isCancelled else { return }
-            errorMessage = error.localizedDescription
+            
+            await MainActor.run {
+                errorMessage = error.localizedDescription
+                isSearching = false
+            }
         }
-    }
 
     @MainActor
     private func makeSearchVideos(from items: [YouTubeSearchItem]) async -> [SleepVideo] {
@@ -655,15 +635,15 @@ struct SearchView: View {
 private struct StarrySearchBackground: View {
     var body: some View {
         ZStack {
-            Color(red: 5.0 / 255.0, green: 6.0 / 255.0, blue: 8.0 / 255.0)
+            CozyTheme.background
 
             RadialGradient(
                 colors: [
-                    Color(red: 0.20, green: 0.14, blue: 0.38).opacity(0.20),
-                    Color(red: 0.12, green: 0.10, blue: 0.24).opacity(0.08),
+                    CozyTheme.warmAccent.opacity(0.17),
+                    CozyTheme.warmAccent.opacity(0.07),
                     .clear
                 ],
-                center: .init(x: 0.72, y: 0.38),
+                center: UnitPoint(x: 0.72, y: 0.38),
                 startRadius: 10,
                 endRadius: 470
             )
@@ -707,7 +687,7 @@ private struct TwinklingStars: View {
                     glow.stroke(
                         swirl,
                         with: .color(
-                            Color(red: 0.55, green: 0.34, blue: 0.19)
+                            CozyTheme.textSecondary
                                 .opacity(0.018)
                         ),
                         lineWidth: 18

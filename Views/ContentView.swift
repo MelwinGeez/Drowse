@@ -11,6 +11,9 @@ struct ContentView: View {
     @State private var showFloatingCategories = false
     @State private var isBottomNavigationVisible = true
     @State private var isSearchPresented = false
+    @State private var isSearchResultsPresented = false
+    @State private var searchQuery = ""
+    @State private var searchResults: [SleepVideo] = []
     
     private let searchLogger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "Drowse",
@@ -119,22 +122,47 @@ struct ContentView: View {
                 value: isSearchPresented
             )
 
-            // MARK: - Spotlight-style search overlay
+            // MARK: - Search pages
             if isSearchPresented {
-                SearchView(
-                    store: store,
-                    onDismiss: {
-                        searchLogger.debug("Search onDismiss callback received")
+                Group {
+                    if isSearchResultsPresented {
+                        // Search results feed
+                        SearchResultsView(
+                            store: store,
+                            query: searchText,
+                            results: searchResults,
+                            onBack: {
+                                withAnimation(.easeInOut(duration: 0.55)) {
+                                    isSearchResultsPresented = false
+                                }
+                            }
+                        )
+                    } else {
+                        // Search landing page
+                        SearchView(
+                            store: store,
+                            searchText: $searchText,
+                            onDismiss: {
+                                searchLogger.debug("Search dismissed")
 
-                        withAnimation(.easeInOut(duration: 0.8)) {
-                            isSearchPresented = false
-                        }
+                                withAnimation(.easeInOut(duration: 0.55)) {
+                                    isSearchPresented = false
+                                    isSearchResultsPresented = false
+                                }
+                            },
+                            onSearchResults: { results, query in
+                                searchText = query
+                                searchResults = results
 
-                        searchLogger.debug("Search dismissal animation started")
+                                withAnimation(.easeInOut(duration: 0.55)) {
+                                    isSearchResultsPresented = true
+                                }
+                            }
+                        )
                     }
-                )
+                }
                 .compositingGroup()
-                .transition(.opacity.animation(.easeInOut(duration: 0.8)))
+                .transition(.opacity)
                 .zIndex(20)
             }
         }

@@ -580,7 +580,6 @@ struct HomeFeedView: View {
                 }
         }
         
-        
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
                 Button {

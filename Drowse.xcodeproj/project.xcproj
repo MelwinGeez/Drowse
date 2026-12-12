@@ -31,6 +31,7 @@
       "kind": "group",
       "path": "Views",
       "children": [
+        { "path": "SearchResultsView.swift", "target-membership": [ "Drowse/compile-sources" ] },
         { "path": "SearchView.swift", "target-membership": [ "Drowse/compile-sources" ] },
         { "path": "CustomCategoriesView.swift", "target-membership": [ "Drowse/compile-sources" ] },
         { "path": "AmbientBackground.swift", "target-membership": [ "Drowse/compile-sources" ] },
