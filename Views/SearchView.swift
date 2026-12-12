@@ -777,56 +777,71 @@ private struct TwinklingStars: View {
                     }
                 }
 
-                // A denser field of independently twinkling stars.
-                for index in 0..<95 {
-                    let seed = Double(index)
-                    let xValue = abs(sin(seed * 127.1) * 43758.5453)
-                        .truncatingRemainder(dividingBy: 1)
-                    let yValue = abs(sin(seed * 269.5) * 24634.6345)
-                        .truncatingRemainder(dividingBy: 1)
+                // Three smooth, flowing sine waves.
+                // Each wave has its own vertical position and phase.
+                for waveIndex in 0..<3 {
+                    let index = Double(waveIndex)
 
-                    let drift = CGFloat(sin(time * 0.055 + seed * 0.37)) * 2.2
-                    let x = CGFloat(xValue) * size.width + drift
-                    let y = CGFloat(yValue) * size.height
+                    // Keep the waves separated vertically.
+                    let centerY = size.height * CGFloat(0.29 + index * 0.125)
 
-                    let wave = (sin(time * (0.28 + seed.truncatingRemainder(dividingBy: 9) * 0.055)
-                        + seed * 2.1) + 1) / 2
-                    let intensity = 0.08 + wave * 0.24
-                    let isFourPoint = index % 18 == 0
-                    let tint: Color = index % 11 == 0
-                        ? CozyTheme.warmAccent
-                        : CozyTheme.textSecondary
+                    // Slightly offset each wave so they don't move in unison.
+                    let phase = time * 0.045 + index * 0.85
 
-                    if isFourPoint {
-                        let radius: CGFloat = index % 36 == 0 ? 2.8 : 1.8
-                        var star = Path()
-                        star.move(to: CGPoint(x: x, y: y - radius * 2.4))
-                        star.addLine(to: CGPoint(x: x + radius * 0.25, y: y - radius * 0.25))
-                        star.addLine(to: CGPoint(x: x + radius * 2.4, y: y))
-                        star.addLine(to: CGPoint(x: x + radius * 0.25, y: y + radius * 0.25))
-                        star.addLine(to: CGPoint(x: x, y: y + radius * 2.4))
-                        star.addLine(to: CGPoint(x: x - radius * 0.25, y: y + radius * 0.25))
-                        star.addLine(to: CGPoint(x: x - radius * 2.4, y: y))
-                        star.addLine(to: CGPoint(x: x - radius * 0.25, y: y - radius * 0.25))
-                        star.closeSubpath()
+                    // Gentle vertical movement, without changing the wave shape.
+                    let verticalDrift = CGFloat(sin(time * 0.035 + index * 1.2))
+                        * size.height * 0.008
 
-                        var glow = context
-                        glow.addFilter(.blur(radius: 1.8))
-                        glow.fill(star, with: .color(tint.opacity(intensity * 0.42)))
-                        context.fill(star, with: .color(tint.opacity(intensity)))
-                    } else {
-                        let radius: CGFloat = index % 4 == 0 ? 1.0 : 0.65
-                        let dot = Path(
-                            ellipseIn: CGRect(
-                                x: x - radius,
-                                y: y - radius,
-                                width: radius * 2,
-                                height: radius * 2
-                            )
-                        )
-                        context.fill(dot, with: .color(tint.opacity(intensity)))
+                    let amplitude = size.height * 0.035
+                    let cycles = 1.25
+
+                    var wavePath = Path()
+
+                    let steps = 180
+
+                    for step in 0...steps {
+                        let progress = Double(step) / Double(steps)
+
+                        let x = CGFloat(progress) * size.width
+
+                        // A clean sine curve with a consistent amplitude.
+                        let angle = progress * .pi * 2 * cycles + phase
+                        let y = centerY
+                            + CGFloat(sin(angle)) * amplitude
+                            + verticalDrift
+
+                        if step == 0 {
+                            wavePath.move(to: CGPoint(x: x, y: y))
+                        } else {
+                            wavePath.addLine(to: CGPoint(x: x, y: y))
+                        }
                     }
+
+                    // Soft, diffused glow beneath each wave.
+                    var glow = context
+                    glow.addFilter(.blur(radius: 17))
+                    glow.stroke(
+                        wavePath,
+                        with: .color(CozyTheme.warmAccent.opacity(0.055)),
+                        style: StrokeStyle(
+                            lineWidth: 15,
+                            lineCap: .round,
+                            lineJoin: .round
+                        )
+                    )
+
+                    // Main wave: delicate and understated.
+                    context.stroke(
+                        wavePath,
+                        with: .color(CozyTheme.warmAccent.opacity(0.075)),
+                        style: StrokeStyle(
+                            lineWidth: 1.8,
+                            lineCap: .round,
+                            lineJoin: .round
+                        )
+                    )
                 }
+
             }
         }
         .ignoresSafeArea()
