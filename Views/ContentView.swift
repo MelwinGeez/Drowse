@@ -19,6 +19,10 @@ struct ContentView: View {
         subsystem: Bundle.main.bundleIdentifier ?? "Drowse",
         category: "SearchTransition"
     )
+    
+    private var isBottomNavigationAllowed: Bool {
+        !isSearchPresented || isSearchResultsPresented
+    }
 
     private struct PageBlurFade: ViewModifier {
         let blur: CGFloat
@@ -29,6 +33,14 @@ struct ContentView: View {
                 .blur(radius: blur)
                 .opacity(opacity)
         }
+    }
+    
+    private var isSearchLandingVisible: Bool {
+        isSearchPresented && !isSearchResultsPresented
+    }
+    
+    private var isBottomNavigationAllowed: Bool {
+        !isSearchPresented || isSearchResultsPresented
     }
 
     var body: some View {
@@ -113,76 +125,77 @@ struct ContentView: View {
                     .zIndex(5)
                 }
             }
+            
             // Blur the complete app interface behind Search.
-            .blur(radius: isSearchPresented ? 14 : 0)
-            .opacity(isSearchPresented ? 0.72 : 1)
-            .allowsHitTesting(!isSearchPresented)
-            .animation(
-                .easeInOut(duration: 0.8),
-                value: isSearchPresented
-            )
+                .blur(radius: isSearchLandingVisible ? 14 : 0)
+                .opacity(isSearchLandingVisible ? 0.72 : 1)
+                .allowsHitTesting(!isSearchLandingVisible)
+                .animation(
+                    .easeInOut(duration: 0.8),
+                    value: isSearchLandingVisible
+                )
 
-            // MARK: - Search pages
-            if isSearchPresented {
-                Group {
-                    if isSearchResultsPresented {
-                        // Search results feed
-                        SearchResultsView(
-                            store: store,
-                            query: searchQuery,
-                            results: searchResults,
-                            onBack: {
-                                withAnimation(.easeInOut(duration: 0.55)) {
-                                    isSearchResultsPresented = false
-                                }
-                            }
-                        )
-                    } else {
-                        // Search landing page
-                        SearchView(
-                            store: store,
-                            searchText: $searchQuery,
-                            onDismiss: {
-                                searchLogger.debug("Search dismissed")
+            // MARK: - Search landing page
+            if isSearchLandingVisible {
+                SearchView(
+                    store: store,
+                    searchText: $searchQuery,
+                    onDismiss: {
+                        searchLogger.debug("Search dismissed")
 
-                                withAnimation(.easeInOut(duration: 0.55)) {
-                                    isSearchPresented = false
-                                    isSearchResultsPresented = false
-                                }
-                            },
-                            onSearchResults: { results, query in
-                                searchQuery = query
-                                searchResults = results
+                        withAnimation(.easeInOut(duration: 0.55)) {
+                            isSearchPresented = false
+                            isSearchResultsPresented = false
+                        }
+                    },
+                    onSearchResults: { results, query in
+                        searchQuery = query
+                        searchResults = results
 
-                                withAnimation(.easeInOut(duration: 0.55)) {
-                                    isSearchResultsPresented = true
-                                }
-                            }
-                        )
+                        withAnimation(.easeInOut(duration: 0.55)) {
+                            isSearchResultsPresented = true
+                        }
                     }
-                }
+                )
                 .compositingGroup()
                 .transition(.opacity)
                 .zIndex(20)
             }
-        }
-        
-        .onChange(of: isSearchPresented) { oldValue, newValue in
-            searchLogger.debug(
-                """
-                Search visibility changed:
-                \(oldValue ? "VISIBLE" : "HIDDEN") ->
-                \(newValue ? "VISIBLE" : "HIDDEN")
-                """
-            )
-        }
+
+            // MARK: - Independent search results page
+            if isSearchResultsPresented {
+                SearchResultsView(
+                    store: store,
+                    query: searchQuery,
+                    results: searchResults,
+                    onBack: {
+                        withAnimation(.easeInOut(duration: 0.55)) {
+                            isSearchResultsPresented = false
+                        }
+                    },
+                    onSelectTab: { tab in
+                        withAnimation(.easeInOut(duration: 0.32)) {
+                            isSearchResultsPresented = false
+                            isSearchPresented = false
+                            store.selectedTab = tab
+                            store.collapsePlayer()
+                        }
+                    }
+                )
+                .transition(.opacity)
+                .zIndex(20)
+            }
         
         // MARK: - Bottom navigation
+
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BottomNavigationBar(
                 selectedTab: store.selectedTab,
                 onSelect: { tab in
                     withAnimation(.easeInOut(duration: 0.32)) {
+                        isSearchResultsPresented = false
+                        isSearchPresented = false
+
                         store.selectedTab = tab
                         store.collapsePlayer()
                     }
@@ -190,7 +203,7 @@ struct ContentView: View {
             )
             .zIndex(1)
             .offset(
-                y: isBottomNavigationVisible && !isSearchPresented ? 0 : 90
+                y: isBottomNavigationVisible && isBottomNavigationAllowed ? 0 : 90
             )
             .opacity(
                 isBottomNavigationVisible && !isSearchPresented ? 1 : 0
