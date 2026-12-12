@@ -17,9 +17,14 @@ struct SearchView: View {
     @State private var errorMessage: String?
 
     @State private var searchTask: Task<Void, Never>?
-    @State private var previewTask: Task<Void, Never>?
+    @State private var suggestionTask: Task<Void, Never>?
+    @State private var focusTask: Task<Void, Never>?
 
-    @State private var isPreviewBlurred = true
+    @State private var activeQuery = ""
+    @State private var nextPageToken: String?
+    @State private var isLoadingMoreResults = false
+    @State private var isResultsRevealed = false
+
     @State private var suggestionIndex = 0
     @State private var suggestionVisible = true
 
@@ -39,6 +44,8 @@ struct SearchView: View {
     var body: some View {
         ZStack {
             StarrySearchBackground()
+                .blur(radius: 1.2)
+                .overlay(Color.black.opacity(0.10))
 
             VStack(spacing: 0) {
                 navigationHeader
@@ -68,38 +75,47 @@ struct SearchView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Color.black)
-        .ignoresSafeArea(edges: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.container, edges: .all)
         .preferredColorScheme(.dark)
+        .background {
+            GeometryReader { geometry in
+                Color.clear
+                    .onAppear {
+                        print(
+                            """
+                            [Drowse Search] Appeared.
+                            Size: \(geometry.size)
+                            """
+                        )
+                    }
+                    .onChange(of: geometry.size) { oldSize, newSize in
+                        print(
+                            """
+                            [Drowse Search] SIZE CHANGED
+                            Old: \(oldSize)
+                            New: \(newSize)
+                            """
+                        )
+                    }
+            }
+        }
         .onAppear {
             startSuggestionRotation()
 
-            Task {
+            focusTask?.cancel()
+            focusTask = Task {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled else { return }
                 searchFocused = true
             }
         }
-        .onChange(of: searchText) { _, newValue in
-            guard !hasSubmittedSearch else { return }
-
-            isPreviewBlurred = true
-            previewTask?.cancel()
-
-            guard !newValue.isEmpty else { return }
-
-            previewTask = Task {
-                try? await Task.sleep(for: .milliseconds(550))
-
-                guard !Task.isCancelled else { return }
-
-                withAnimation(.easeOut(duration: 0.85)) {
-                    isPreviewBlurred = false
-                }
-            }
-        }
         .onDisappear {
+            print("[Drowse Search] onDisappear fired")
             searchTask?.cancel()
-            previewTask?.cancel()
+            suggestionTask?.cancel()
+            focusTask?.cancel()
+            searchFocused = false
         }
     }
 
@@ -162,9 +178,15 @@ struct SearchView: View {
     }
 
     private func dismissSearch() {
+        print("[Drowse Search] Close button tapped")
+        print("[Drowse Search] Search text: \(searchText)")
+        print("[Drowse Search] Submitted search: \(hasSubmittedSearch)")
+
         searchTask?.cancel()
-        previewTask?.cancel()
+        focusTask?.cancel()
         searchFocused = false
+
+        print("[Drowse Search] Calling onDismiss()")
         onDismiss()
     }
 
@@ -177,7 +199,7 @@ struct SearchView: View {
                 .foregroundStyle(.white.opacity(0.9))
 
             TextField(
-                "Search Drowse",
+                "Drowse Search",
                 text: $searchText
             )
             .font(.system(size: 17, weight: .medium))
@@ -265,142 +287,167 @@ struct SearchView: View {
 
     private var idleSuggestions: some View {
         VStack(spacing: 13) {
-            Text("A little inspiration")
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(2.2)
-                .foregroundStyle(.white.opacity(0.36))
-
             Text(suggestions[suggestionIndex])
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(
-                    CozyTheme.textPrimary.opacity(0.78)
-                )
+                .font(.system(size: 19, weight: .regular))
+                .foregroundStyle(CozyTheme.textPrimary.opacity(0.94))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .frame(maxWidth: 310)
+                .frame(height: 58)
                 .opacity(suggestionVisible ? 1 : 0)
-                .blur(radius: suggestionVisible ? 0 : 5)
-                .animation(
-                    .easeInOut(duration: 1.25),
-                    value: suggestionVisible
-                )
-                .animation(
-                    .easeInOut(duration: 1.25),
-                    value: suggestionIndex
-                )
+                .blur(radius: suggestionVisible ? 0 : 18)
         }
         .frame(maxWidth: .infinity)
     }
 
     private func startSuggestionRotation() {
-        Task {
+        suggestionTask?.cancel()
+        suggestionTask = Task {
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
+                do {
+                    try await Task.sleep(for: .seconds(5))
+                } catch {
+                    return
+                }
 
                 guard !Task.isCancelled else { return }
                 guard searchText.isEmpty, !hasSubmittedSearch else {
                     continue
                 }
 
-                withAnimation(.easeInOut(duration: 1.25)) {
+                // Fade and heavily blur the old sentence.
+                withAnimation(.easeInOut(duration: 0.85)) {
                     suggestionVisible = false
                 }
 
-                try? await Task.sleep(for: .milliseconds(1350))
+                do {
+                    try await Task.sleep(for: .milliseconds(900))
+                } catch {
+                    return
+                }
 
                 guard !Task.isCancelled else { return }
+                guard searchText.isEmpty, !hasSubmittedSearch else {
+                    suggestionVisible = true
+                    continue
+                }
 
+                // Change the text only after it has completely disappeared.
                 suggestionIndex = (suggestionIndex + 1) % suggestions.count
 
-                withAnimation(.easeInOut(duration: 1.25)) {
+                // Reveal the new sentence.
+                withAnimation(.easeInOut(duration: 1.0)) {
                     suggestionVisible = true
                 }
             }
         }
     }
 
-    // MARK: - Typing preview
+    // MARK: - Live search suggestions
 
     private var typingPreview: some View {
-        VStack(spacing: 14) {
-            Text(searchText)
-                .font(.system(size: 30, weight: .light))
-                .tracking(-0.7)
-                .foregroundStyle(
-                    CozyTheme.textPrimary.opacity(0.92)
-                )
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 340)
-                .blur(radius: isPreviewBlurred ? 9 : 0)
-                .opacity(isPreviewBlurred ? 0.45 : 1)
-                .animation(
-                    .easeOut(duration: 0.85),
-                    value: isPreviewBlurred
-                )
+        VStack(spacing: 10) {
+            Image(systemName: "sparkle.magnifyingglass")
+                .font(.system(size: 22, weight: .light))
+                .foregroundStyle(CozyTheme.warmAccent.opacity(0.75))
 
-            Text("Press search when you're ready")
-                .font(.system(size: 11, weight: .medium))
-                .tracking(0.5)
-                .foregroundStyle(.white.opacity(0.35))
+            Text("Find your next quiet moment")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(CozyTheme.textPrimary.opacity(0.85))
+
+            Text("Search for a video, creator, game or sound.")
+                .font(.system(size: 12))
+                .foregroundStyle(CozyTheme.textSecondary)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
+        .padding(.top, 12)
     }
 
-    // MARK: - Results
+    // MARK: - Search feed
 
     @ViewBuilder
     private var resultsView: some View {
-        if isSearching {
-            VStack(spacing: 13) {
-                ProgressView()
-                    .tint(CozyTheme.warmAccent)
-
+        if results.isEmpty && isSearching {
+            VStack(spacing: 18) {
+                ProgressView().tint(CozyTheme.warmAccent).scaleEffect(1.05)
                 Text("Finding something peaceful...")
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(CozyTheme.textSecondary)
+                VStack(spacing: 14) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 15)
+                            .fill(.white.opacity(0.055))
+                            .aspectRatio(16 / 9, contentMode: .fit)
+                    }
+                }
+                .blur(radius: 7)
+                .opacity(0.55)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-        } else if let errorMessage {
+        } else if let errorMessage, results.isEmpty {
             ContentUnavailableView(
-                "Search failed",
-                systemImage: "wifi.exclamationmark",
+                "Search failed", systemImage: "wifi.exclamationmark",
                 description: Text(errorMessage)
             )
             .foregroundStyle(CozyTheme.textPrimary)
-
         } else if results.isEmpty {
             ContentUnavailableView(
-                "No videos found",
-                systemImage: "sparkle.magnifyingglass",
+                "No videos found", systemImage: "sparkle.magnifyingglass",
                 description: Text("Try another search.")
             )
             .foregroundStyle(CozyTheme.textPrimary)
-
         } else {
             ScrollView {
-                LazyVStack(spacing: 17) {
+                LazyVStack(spacing: 19) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("SEARCH RESULTS")
+                            .font(.system(size: 10, weight: .semibold))
+                            .tracking(2)
+                            .foregroundStyle(CozyTheme.warmAccent)
+                        Text(activeQuery)
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(CozyTheme.textPrimary)
+                            .lineLimit(2)
+                        Text("Videos matching your search")
+                            .font(.system(size: 12))
+                            .foregroundStyle(CozyTheme.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 3)
+
                     ForEach(results) { video in
                         Button {
                             searchFocused = false
                             searchTask?.cancel()
-
                             onDismiss()
-
-                            DispatchQueue.main.asyncAfter(
-                                deadline: .now() + 0.55
-                            ) {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
                                 store.openVideo(video)
                             }
                         } label: {
                             searchResultRow(video)
                         }
                         .buttonStyle(.plain)
+                        .onAppear {
+                            if video.id == results.last?.id {
+                                Task { await loadMoreResults() }
+                            }
+                        }
+                    }
+
+                    if isLoadingMoreResults {
+                        ProgressView().tint(CozyTheme.warmAccent).padding(.vertical, 18)
+                    } else if nextPageToken == nil {
+                        Text("You've reached the end of these results.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(CozyTheme.textSecondary.opacity(0.65))
+                            .padding(.vertical, 20)
                     }
                 }
                 .padding(.bottom, 35)
+                .blur(radius: isResultsRevealed ? 0 : 11)
+                .opacity(isResultsRevealed ? 1 : 0.35)
+                .animation(.easeOut(duration: 0.85), value: isResultsRevealed)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -408,47 +455,56 @@ struct SearchView: View {
     }
 
     private func searchResultRow(_ video: SleepVideo) -> some View {
-        HStack(spacing: 13) {
+        VStack(alignment: .leading, spacing: 9) {
             AsyncImage(url: video.thumbnailURL) { phase in
                 switch phase {
                 case .success(let image):
-                    image
-                        .resizable()
-                        .scaledToFill()
-
+                    image.resizable().scaledToFill()
                 case .failure, .empty:
                     CozyTheme.elevatedSurface
                         .overlay {
                             Image(systemName: "moon.stars")
+                                .font(.system(size: 28))
                                 .foregroundStyle(CozyTheme.warmAccent)
                         }
-
                 @unknown default:
                     CozyTheme.elevatedSurface
                 }
             }
-            .frame(width: 126, height: 76)
-            .clipShape(RoundedRectangle(cornerRadius: 11))
+            .frame(maxWidth: .infinity)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 15))
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text(video.title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(CozyTheme.textPrimary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+            HStack(alignment: .top, spacing: 10) {
+                Circle()
+                    .fill(CozyTheme.elevatedSurface)
+                    .frame(width: 34, height: 34)
+                    .overlay {
+                        Text(String(video.channel.prefix(1)).uppercased())
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(CozyTheme.textPrimary)
+                    }
 
-                Text(video.channel)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(video.title)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(CozyTheme.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+
+                    HStack(spacing: 6) {
+                        Text(video.channel)
+                        if let duration = video.durationText {
+                            Text("·")
+                            Text(duration)
+                        }
+                    }
                     .font(.system(size: 12))
                     .foregroundStyle(CozyTheme.textSecondary)
                     .lineLimit(1)
-
-                Text("VIDEO")
-                    .font(.system(size: 9, weight: .semibold))
-                    .tracking(1.2)
-                    .foregroundStyle(CozyTheme.warmAccent)
+                }
+                Spacer(minLength: 0)
             }
-
-            Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
     }
@@ -464,7 +520,6 @@ struct SearchView: View {
 
         searchTask?.cancel()
         searchFocused = false
-        previewTask?.cancel()
 
         withAnimation(.easeInOut(duration: 0.55)) {
             hasSubmittedSearch = true
@@ -478,53 +533,120 @@ struct SearchView: View {
     @MainActor
     private func performSearch(query: String) async {
         isSearching = true
+        isResultsRevealed = false
         errorMessage = nil
         results = []
-
-        defer {
-            isSearching = false
-        }
+        nextPageToken = nil
+        activeQuery = query
+        defer { isSearching = false }
 
         do {
             let response = try await youtubeService.searchVideos(
-                query: query
+                query: query, maxResults: 50
             )
-
+            guard !Task.isCancelled else { return }
+            nextPageToken = response.nextPageToken
+            let mappedResults = await makeSearchVideos(from: response.items)
             guard !Task.isCancelled else { return }
 
-            results = response.items.compactMap { item in
-                guard
-                    let videoID = item.id.videoId,
-                    !videoID.isEmpty
-                else {
-                    return nil
+            if let requestedDuration = Self.requestedDurationSeconds(in: query) {
+                results = mappedResults.sorted { first, second in
+                    let a = first.durationSeconds.map { abs($0 - requestedDuration) } ?? Int.max
+                    let b = second.durationSeconds.map { abs($0 - requestedDuration) } ?? Int.max
+                    return a < b
                 }
-
-                let thumbnail =
-                    item.snippet.thumbnails.high
-                    ?? item.snippet.thumbnails.medium
-                    ?? item.snippet.thumbnails.defaultThumbnail
-
-                return SleepVideo(
-                    id: videoID,
-                    youtubeID: videoID,
-                    title: item.snippet.title,
-                    channel: item.snippet.channelTitle,
-                    category: .forYou,
-                    subtitleText: item.snippet.description ?? "",
-                    accentSymbol: "magnifyingglass",
-                    customThumbnailURL: thumbnail.flatMap {
-                        URL(string: $0.url)
-                    },
-                    description: item.snippet.description ?? "",
-                    badgeText: "Search"
-                )
+            } else {
+                // Search is explicit intent: do not silently apply the home-feed
+                // duration cap to these results.
+                results = mappedResults
             }
 
+            withAnimation(.easeOut(duration: 0.85)) {
+                isResultsRevealed = true
+            }
         } catch {
             guard !Task.isCancelled else { return }
             errorMessage = error.localizedDescription
         }
+    }
+
+    @MainActor
+    private func makeSearchVideos(from items: [YouTubeSearchItem]) async -> [SleepVideo] {
+        let videoIDs = items.compactMap { $0.id.videoId }
+        let metadata = (try? await youtubeService.fetchMetadata(videoIDs: videoIDs)) ?? [:]
+
+        return items.compactMap { item -> SleepVideo? in
+            guard let videoID = item.id.videoId, !videoID.isEmpty else { return nil }
+            let thumbnail = item.snippet.thumbnails.high
+                ?? item.snippet.thumbnails.medium
+                ?? item.snippet.thumbnails.defaultThumbnail
+
+            return SleepVideo(
+                id: videoID,
+                youtubeID: videoID,
+                title: item.snippet.title,
+                channel: item.snippet.channelTitle,
+                category: .forYou,
+                subtitleText: item.snippet.description ?? "",
+                accentSymbol: "magnifyingglass",
+                customThumbnailURL: thumbnail.flatMap { URL(string: $0.url) },
+                description: metadata[videoID]?.description ?? item.snippet.description ?? "",
+                badgeText: "Search",
+                durationSeconds: metadata[videoID]?.durationSeconds,
+                publishedAt: metadata[videoID]?.publishedAt,
+                channelID: metadata[videoID]?.channelID,
+                channelThumbnailURL: metadata[videoID]?.channelThumbnailURL
+            )
+        }
+    }
+
+    @MainActor
+    private func loadMoreResults() async {
+        guard !isLoadingMoreResults, !isSearching,
+              let pageToken = nextPageToken, !activeQuery.isEmpty else { return }
+
+        isLoadingMoreResults = true
+        defer { isLoadingMoreResults = false }
+
+        do {
+            let response = try await youtubeService.searchVideos(
+                query: activeQuery, pageToken: pageToken, maxResults: 50
+            )
+            guard !Task.isCancelled else { return }
+            let newVideos = await makeSearchVideos(from: response.items)
+            guard !Task.isCancelled else { return }
+
+            let existingIDs = Set(results.map(\.youtubeID))
+            let uniqueVideos = newVideos.filter { !existingIDs.contains($0.youtubeID) }
+
+            withAnimation(.easeOut(duration: 0.65)) {
+                results.append(contentsOf: uniqueVideos)
+                nextPageToken = response.nextPageToken
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private static func requestedDurationSeconds(in query: String) -> Int? {
+        let pattern = #"(?i)(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return nil
+        }
+
+        let range = NSRange(query.startIndex..<query.endIndex, in: query)
+        guard let match = regex.firstMatch(in: query, range: range),
+              let numberRange = Range(match.range(at: 1), in: query),
+              let unitRange = Range(match.range(at: 2), in: query),
+              let amount = Double(query[numberRange]) else {
+            return nil
+        }
+
+        let unit = query[unitRange].lowercased()
+        let multiplier = ["h", "hr", "hrs", "hour", "hours"].contains(unit)
+            ? 3600.0
+            : 60.0
+        return Int(amount * multiplier)
     }
 }
 
@@ -533,151 +655,177 @@ struct SearchView: View {
 private struct StarrySearchBackground: View {
     var body: some View {
         ZStack {
-            Color(
-                red: 8.0 / 255.0,
-                green: 8.0 / 255.0,
-                blue: 15.0 / 255.0
-            )
+            Color(red: 5.0 / 255.0, green: 6.0 / 255.0, blue: 8.0 / 255.0)
 
             RadialGradient(
                 colors: [
-                    Color(
-                        red: 0.27,
-                        green: 0.20,
-                        blue: 0.48
-                    ).opacity(0.27),
-                    Color(
-                        red: 0.15,
-                        green: 0.13,
-                        blue: 0.30
-                    ).opacity(0.10),
+                    Color(red: 0.20, green: 0.14, blue: 0.38).opacity(0.20),
+                    Color(red: 0.12, green: 0.10, blue: 0.24).opacity(0.08),
                     .clear
                 ],
-                center: .init(x: 0.50, y: 0.38),
-                startRadius: 5,
-                endRadius: 420
-            )
-
-            RadialGradient(
-                colors: [
-                    Color(
-                        red: 0.40,
-                        green: 0.30,
-                        blue: 0.60
-                    ).opacity(0.10),
-                    .clear
-                ],
-                center: .init(x: 0.95, y: 0.12),
-                startRadius: 0,
-                endRadius: 270
+                center: .init(x: 0.72, y: 0.38),
+                startRadius: 10,
+                endRadius: 470
             )
 
             TwinklingStars()
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 }
 
 private struct TwinklingStars: View {
     var body: some View {
-        TimelineView(
-            .animation(minimumInterval: 1.0 / 20.0)
-        ) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
             Canvas { context, size in
                 let time = timeline.date.timeIntervalSinceReferenceDate
 
-                for index in 0..<175 {
+                // Slow, painterly horizontal spiral bands inspired by Starry Night.
+                for band in 0..<2 {
+                    let phase = time * 0.035 + Double(band) * 1.15
+                    let yBase = size.height * CGFloat(0.22 + Double(band) * 0.135)
+                    let drift = CGFloat(sin(phase)) * size.width * 0.13
+                    var swirl = Path()
+                    for step in 0...90 {
+                        let t = Double(step) / 90
+                        let x = CGFloat(t) * size.width
+                        let envelope = sin(t * .pi)
+                        let wave = sin(t * .pi * 2.2 + phase) * 26
+                            + sin(t * .pi * 4.1 - phase * 0.7) * 9
+                        let y = CGFloat(yBase) + CGFloat(wave) * CGFloat(envelope)
+                            + drift * CGFloat(t - 0.5)
+                        if step == 0 {
+                            swirl.move(to: CGPoint(x: x, y: y))
+                        } else {
+                            swirl.addLine(to: CGPoint(x: x, y: y))
+                        }
+                    }
+
+                    var glow = context
+                    glow.addFilter(.blur(radius: 15))
+                    glow.stroke(
+                        swirl,
+                        with: .color(
+                            Color(red: 0.55, green: 0.34, blue: 0.19)
+                                .opacity(0.018)
+                        ),
+                        lineWidth: 18
+                    )
+                    context.stroke(
+                        swirl,
+                        with: .color(
+                            Color(red: 0.67, green: 0.48, blue: 0.31)
+                                .opacity(0.025)
+                        ),
+                        lineWidth: 2.2
+                    )
+                }
+
+                // Two broad, slowly drifting vortices give the sky
+                // a more recognisable Starry Night-style whirl.
+                for vortex in 0..<1 {
+                    let centerX = size.width * (vortex == 0 ? 0.72 : 0.25)
+                    let centerY = size.height * (vortex == 0 ? 0.30 : 0.66)
+                    let horizontalDrift = CGFloat(
+                        sin(time * 0.028 + Double(vortex) * 2.0)
+                    ) * size.width * 0.045
+
+                    for arm in 0..<2 {
+                        var spiral = Path()
+                        for step in 0...110 {
+                            let progress = Double(step) / 110
+                            let angle = progress * .pi * 3.2
+                                + time * 0.018
+                                + Double(arm) * (.pi * 2 / 3)
+                            let radius = CGFloat(8) + CGFloat(progress) * min(
+                                size.width * 0.20,
+                                size.height * 0.18
+                            )
+                            let x = centerX + horizontalDrift
+                                + CGFloat(cos(angle)) * radius
+                            let y = centerY
+                                + CGFloat(sin(angle)) * radius * 0.56
+                            if step == 0 {
+                                spiral.move(to: CGPoint(x: x, y: y))
+                            } else {
+                                spiral.addLine(to: CGPoint(x: x, y: y))
+                            }
+                        }
+
+                        var glow = context
+                        glow.addFilter(.blur(radius: 12))
+                        glow.stroke(
+                            spiral,
+                            with: .color(
+                                Color(red: 0.55, green: 0.34, blue: 0.19)
+                                    .opacity(0.018)
+                            ),
+                            lineWidth: 13
+                        )
+                        context.stroke(
+                            spiral,
+                            with: .color(
+                                Color(red: 0.68, green: 0.49, blue: 0.31)
+                                    .opacity(0.028)
+                            ),
+                            lineWidth: 1.8
+                        )
+                    }
+                }
+
+                // A denser field of independently twinkling stars.
+                for index in 0..<95 {
                     let seed = Double(index)
+                    let xValue = abs(sin(seed * 127.1) * 43758.5453)
+                        .truncatingRemainder(dividingBy: 1)
+                    let yValue = abs(sin(seed * 269.5) * 24634.6345)
+                        .truncatingRemainder(dividingBy: 1)
 
-                    let xValue = abs(
-                        sin(seed * 127.1) * 43758.5453
-                    ).truncatingRemainder(dividingBy: 1)
-
-                    let yValue = abs(
-                        sin(seed * 269.5) * 24634.6345
-                    ).truncatingRemainder(dividingBy: 1)
-
-                    let x = CGFloat(xValue) * size.width
+                    let drift = CGFloat(sin(time * 0.055 + seed * 0.37)) * 2.2
+                    let x = CGFloat(xValue) * size.width + drift
                     let y = CGFloat(yValue) * size.height
 
-                    let wave = (
-                        sin(time * (0.32 + seed.truncatingRemainder(dividingBy: 7) * 0.075)
-                            + seed * 2.1) + 1
-                    ) / 2
-
-                    let intensity = 0.10 + wave * 0.68
-                    let isLarge = index % 5 == 0
-
-                    let tint: Color = index % 7 == 0
-                        ? Color(
-                            red: 0.79,
-                            green: 0.73,
-                            blue: 1.0
-                        )
+                    let wave = (sin(time * (0.28 + seed.truncatingRemainder(dividingBy: 9) * 0.055)
+                        + seed * 2.1) + 1) / 2
+                    let intensity = 0.08 + wave * 0.24
+                    let isFourPoint = index % 18 == 0
+                    let tint: Color = index % 11 == 0
+                        ? Color(red: 1.0, green: 0.83, blue: 0.66)
                         : .white
 
-                    if isLarge {
-                        let radius: CGFloat = index % 10 == 0 ? 4.2 : 2.8
-                        let center = CGPoint(x: x, y: y)
-
+                    if isFourPoint {
+                        let radius: CGFloat = index % 36 == 0 ? 2.8 : 1.8
                         var star = Path()
-                        star.move(to: CGPoint(x: x, y: y - radius * 2.2))
-                        star.addLine(to: CGPoint(x: x + radius * 0.28, y: y - radius * 0.28))
-                        star.addLine(to: CGPoint(x: x + radius * 2.2, y: y))
-                        star.addLine(to: CGPoint(x: x + radius * 0.28, y: y + radius * 0.28))
-                        star.addLine(to: CGPoint(x: x, y: y + radius * 2.2))
-                        star.addLine(to: CGPoint(x: x - radius * 0.28, y: y + radius * 0.28))
-                        star.addLine(to: CGPoint(x: x - radius * 2.2, y: y))
-                        star.addLine(to: CGPoint(x: x - radius * 0.28, y: y - radius * 0.28))
+                        star.move(to: CGPoint(x: x, y: y - radius * 2.4))
+                        star.addLine(to: CGPoint(x: x + radius * 0.25, y: y - radius * 0.25))
+                        star.addLine(to: CGPoint(x: x + radius * 2.4, y: y))
+                        star.addLine(to: CGPoint(x: x + radius * 0.25, y: y + radius * 0.25))
+                        star.addLine(to: CGPoint(x: x, y: y + radius * 2.4))
+                        star.addLine(to: CGPoint(x: x - radius * 0.25, y: y + radius * 0.25))
+                        star.addLine(to: CGPoint(x: x - radius * 2.4, y: y))
+                        star.addLine(to: CGPoint(x: x - radius * 0.25, y: y - radius * 0.25))
                         star.closeSubpath()
 
-                        context.addFilter(
-                            .blur(radius: 2.2)
-                        )
-
-                        context.fill(
-                            star,
-                            with: .color(tint.opacity(intensity * 0.30))
-                        )
-
-                        context.addFilter(.blur(radius: 0))
-
-                        context.fill(
-                            star,
-                            with: .color(tint.opacity(intensity))
-                        )
-
-                        let centerRect = CGRect(
-                            x: center.x - 0.7,
-                            y: center.y - 0.7,
-                            width: 1.4,
-                            height: 1.4
-                        )
-
-                        context.fill(
-                            Path(ellipseIn: centerRect),
-                            with: .color(.white.opacity(intensity))
-                        )
-
+                        var glow = context
+                        glow.addFilter(.blur(radius: 1.8))
+                        glow.fill(star, with: .color(tint.opacity(intensity * 0.42)))
+                        context.fill(star, with: .color(tint.opacity(intensity)))
                     } else {
-                        let radius: CGFloat = index % 3 == 0 ? 1.15 : 0.65
-
-                        let rect = CGRect(
-                            x: x - radius,
-                            y: y - radius,
-                            width: radius * 2,
-                            height: radius * 2
+                        let radius: CGFloat = index % 4 == 0 ? 1.0 : 0.65
+                        let dot = Path(
+                            ellipseIn: CGRect(
+                                x: x - radius,
+                                y: y - radius,
+                                width: radius * 2,
+                                height: radius * 2
+                            )
                         )
-
-                        context.fill(
-                            Path(ellipseIn: rect),
-                            with: .color(tint.opacity(intensity))
-                        )
+                        context.fill(dot, with: .color(tint.opacity(intensity)))
                     }
                 }
             }
         }
-        .allowsHitTesting(false)
         .ignoresSafeArea()
     }
 }

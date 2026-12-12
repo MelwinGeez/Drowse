@@ -41,14 +41,15 @@ final class YouTubeService {
 
     func searchVideos(
         query: String,
-        pageToken: String? = nil
+        pageToken: String? = nil,
+        maxResults: Int = 25
     ) async throws -> YouTubeSearchResponse {
 
         var parameters = [
             URLQueryItem(name: "part", value: "snippet"),
             URLQueryItem(name: "type", value: "video"),
             URLQueryItem(name: "q", value: query),
-            URLQueryItem(name: "maxResults", value: "25"),
+            URLQueryItem(name: "maxResults", value: String(min(max(maxResults, 1), 50))),
             URLQueryItem(name: "videoEmbeddable", value: "true"),
             URLQueryItem(name: "regionCode", value: "SE"),
             URLQueryItem(name: "safeSearch", value: "strict")

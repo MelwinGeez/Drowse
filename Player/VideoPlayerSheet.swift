@@ -48,34 +48,7 @@ struct VideoPlayerSheet: View {
                     }
                 )
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        store.collapsePlayer()
-                    } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(CozyTheme.textPrimary)
-                            .frame(width: 40, height: 40)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Minimize player")
-                }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 19))
-                            .foregroundStyle(CozyTheme.textPrimary)
-                    }
-                    .accessibilityLabel("Sleep settings")
-                }
-            }
-            .toolbarBackground(CozyTheme.background, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar(.hidden, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showingSettings) {
@@ -93,7 +66,38 @@ struct VideoPlayerSheet: View {
     // MARK: - Player
     
     private var playerSection: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 9) {
+            HStack {
+                Button {
+                    store.collapsePlayer()
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(CozyTheme.textPrimary)
+                        .frame(width: 42, height: 42)
+                        .background(CozyTheme.surface.opacity(0.92))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Minimize player")
+
+                Spacer()
+
+                Button {
+                    showingSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(CozyTheme.textPrimary)
+                        .frame(width: 42, height: 42)
+                        .background(CozyTheme.surface.opacity(0.92))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Sleep settings")
+            }
+            .padding(.horizontal, 18)
+
             YouTubePlayer(
                 controller: store.youtubePlayerController,
                 videoID: video.youtubeID,
@@ -102,10 +106,11 @@ struct VideoPlayerSheet: View {
                     set: { store.setPlaying($0) }
                 )
             )
+            .frame(maxWidth: .infinity)
             .aspectRatio(16 / 9, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 17))
+            .padding(.horizontal, 12)
         }
-        .padding(.horizontal, 12)
     }
     
     // MARK: - Video information

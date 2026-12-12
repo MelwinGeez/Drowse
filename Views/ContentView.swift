@@ -3,6 +3,7 @@
 //  Created by Melwin Gustafsson on 2026-12-06.
 
 import SwiftUI
+import OSLog
 
 struct ContentView: View {
     @ObservedObject var store: DrowseStore
@@ -10,6 +11,11 @@ struct ContentView: View {
     @State private var showFloatingCategories = false
     @State private var isBottomNavigationVisible = true
     @State private var isSearchPresented = false
+    
+    private let searchLogger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "Drowse",
+        category: "SearchTransition"
+    )
 
     private struct PageBlurFade: ViewModifier {
         let blur: CGFloat
@@ -25,7 +31,6 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             // MARK: - Main app interface
-
             ZStack {
                 CozyTheme.background
                     .ignoresSafeArea()
@@ -69,7 +74,6 @@ struct ContentView: View {
                 )
 
                 // MARK: - Fade to Black
-
                 if store.isFadingToBlack || store.isScreenBlackedOut {
                     Color.black
                         .ignoresSafeArea()
@@ -81,10 +85,8 @@ struct ContentView: View {
                 }
 
                 // MARK: - Independent floating mini-player
-
                 if store.isMiniPlayerVisible,
                    let video = store.activeVideo {
-
                     GeometryReader { geometry in
                         MiniPlayerView(
                             video: video,
@@ -108,14 +110,7 @@ struct ContentView: View {
                     .zIndex(5)
                 }
             }
-            .blur(radius: isSearchPresented ? 13 : 0)
-            .scaleEffect(isSearchPresented ? 0.965 : 1)
-            .opacity(isSearchPresented ? 0.84 : 1)
-            .animation(
-                .easeInOut(duration: 0.38),
-                value: isSearchPresented
-            )
-            // Keep the app full-screen while it softly blurs behind Search.
+            // Blur the complete app interface behind Search.
             .blur(radius: isSearchPresented ? 14 : 0)
             .opacity(isSearchPresented ? 0.72 : 1)
             .allowsHitTesting(!isSearchPresented)
@@ -125,27 +120,36 @@ struct ContentView: View {
             )
 
             // MARK: - Spotlight-style search overlay
-
             if isSearchPresented {
                 SearchView(
                     store: store,
                     onDismiss: {
-                        withAnimation(.easeInOut(duration: 0.35)) {
+                        searchLogger.debug("Search onDismiss callback received")
+
+                        withAnimation(.easeInOut(duration: 0.8)) {
                             isSearchPresented = false
                         }
+
+                        searchLogger.debug("Search dismissal animation started")
                     }
                 )
-                .transition(.opacity)
+                .compositingGroup()
+                .transition(.opacity.animation(.easeInOut(duration: 0.8)))
                 .zIndex(20)
             }
         }
-        .animation(
-            .easeInOut(duration: 0.8),
-            value: isSearchPresented
-        )
-
+        
+        .onChange(of: isSearchPresented) { oldValue, newValue in
+            searchLogger.debug(
+                """
+                Search visibility changed:
+                \(oldValue ? "VISIBLE" : "HIDDEN") ->
+                \(newValue ? "VISIBLE" : "HIDDEN")
+                """
+            )
+        }
+        
         // MARK: - Bottom navigation
-
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BottomNavigationBar(
                 selectedTab: store.selectedTab,
@@ -176,7 +180,6 @@ struct ContentView: View {
         }
 
         // MARK: - State changes
-
         .onChange(of: store.selectedTab) { _, _ in
             withAnimation(.easeInOut(duration: 0.3)) {
                 showFloatingCategories = false
@@ -190,7 +193,6 @@ struct ContentView: View {
         )
 
         // MARK: - Full-screen video player
-
         .fullScreenCover(
             isPresented: Binding(
                 get: { store.isPlayerExpanded },

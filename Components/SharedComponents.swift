@@ -14,6 +14,7 @@ struct BottomNavigationBar: View {
     @State private var touchStartLocation: CGPoint?
     @State private var gestureStartedAt: TimeInterval?
     @State private var didLogFirstMovement = false
+    @State private var pendingLensTask: Task<Void, Never>?
 
     private let lensWidth: CGFloat = 108
     private let lensHeight: CGFloat = 68
@@ -235,31 +236,47 @@ struct BottomNavigationBar: View {
                 dragLocation = location
 
                 if isFirstTouch {
-                    activateMagnifier(
-                        at: location,
-                        tabWidth: tabWidth
-                    )
-
-                    print("[LG] Magnifier activated")
+                    // A stationary tap should not flash the lens immediately.
+                    // If the finger stays down, reveal it after a short hold.
+                    pendingLensTask?.cancel()
+                    pendingLensTask = Task {
+                        try? await Task.sleep(for: .milliseconds(170))
+                        guard !Task.isCancelled,
+                              touchStartLocation != nil,
+                              !didLogFirstMovement else { return }
+                        activateMagnifier(
+                            at: location,
+                            tabWidth: tabWidth
+                        )
+                    }
                 }
 
-                // Log when the finger first moves more than 2 points.
-                if let start = touchStartLocation,
-                   !didLogFirstMovement {
+                // A real drag still activates the lens immediately.
+                if let start = touchStartLocation {
                     let distance = hypot(
                         location.x - start.x,
                         location.y - start.y
                     )
 
-                    if distance > 2 {
-                        didLogFirstMovement = true
+                    if distance > 5 {
+                        pendingLensTask?.cancel()
+                        pendingLensTask = nil
 
-                        if let startTime = gestureStartedAt {
-                            let elapsed = (now - startTime) * 1000
-                            print(
-                                "[LG] First movement: \(String(format: "%.1f", elapsed)) ms after callback"
-                            )
+                        if !didLogFirstMovement {
+                            didLogFirstMovement = true
+
+                            if let startTime = gestureStartedAt {
+                                let elapsed = (now - startTime) * 1000
+                                print(
+                                    "[LG] First movement: \(String(format: "%.1f", elapsed)) ms after callback"
+                                )
+                            }
                         }
+
+                        activateMagnifier(
+                            at: location,
+                            tabWidth: tabWidth
+                        )
                     }
                 }
 
@@ -272,7 +289,38 @@ struct BottomNavigationBar: View {
                     magnifiedTab = AppTab.allCases[index]
                 }
             }
-            .onEnded { _ in
+            .onEnded { value in
+                pendingLensTask?.cancel()
+                pendingLensTask = nil
+
+                if !isMagnifying {
+                    let index = min(
+                        AppTab.allCases.count - 1,
+                        max(0, Int(value.location.x / tabWidth))
+                    )
+
+                    withAnimation(.easeInOut(duration: 0.32)) {
+                        onSelect(AppTab.allCases[index])
+                    }
+
+                    // A quick tap gets a deliberate, longer lens reveal
+                    // after the finger lifts instead of a one-frame flash.
+                    activateMagnifier(
+                        at: CGPoint(
+                            x: min(max(value.location.x, 0), totalWidth),
+                            y: barHeight / 2
+                        ),
+                        tabWidth: tabWidth
+                    )
+
+                    pendingLensTask = Task {
+                        try? await Task.sleep(for: .milliseconds(420))
+                        guard !Task.isCancelled else { return }
+                        resetMagnifier()
+                    }
+                    return
+                }
+
                 if let startTime = gestureStartedAt {
                     let elapsed = (
                         ProcessInfo.processInfo.systemUptime - startTime
@@ -318,6 +366,8 @@ struct BottomNavigationBar: View {
     }
 
     private func resetMagnifier() {
+        pendingLensTask?.cancel()
+        pendingLensTask = nil
         withAnimation(.easeOut(duration: 0.18)) {
             isMagnifying = false
             magnifiedTab = nil
