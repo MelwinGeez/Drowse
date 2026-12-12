@@ -24,11 +24,9 @@ struct VideoPlayerSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 19) {
                     playerSection
-                    
-                    videoInformation
-                    
-                    actionButtons
-                    
+
+                    playerDetailsPanel
+
                     channelSection
                     
                     descriptionSection
@@ -38,7 +36,41 @@ struct VideoPlayerSheet: View {
                 .padding(.bottom, 35)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(CozyTheme.background)
+            .background {
+                ZStack {
+                    CozyTheme.background
+
+                    LinearGradient(
+                        stops: [
+                            .init(
+                                color: Color(red: 0.16, green: 0.115, blue: 0.09),
+                                location: 0
+                            ),
+                            .init(
+                                color: CozyTheme.background,
+                                location: 0.42
+                            ),
+                            .init(
+                                color: Color(red: 0.105, green: 0.085, blue: 0.075),
+                                location: 1
+                            )
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+
+                    RadialGradient(
+                        colors: [
+                            CozyTheme.warmAccent.opacity(0.10),
+                            .clear
+                        ],
+                        center: UnitPoint(x: 0.82, y: 0.28),
+                        startRadius: 10,
+                        endRadius: 420
+                    )
+                }
+                .ignoresSafeArea()
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 BottomNavigationBar(
                     selectedTab: store.selectedTab,
@@ -105,6 +137,18 @@ struct VideoPlayerSheet: View {
                 .accessibilityLabel("Sleep settings")
             }
             .padding(.horizontal, 18)
+            .padding(.vertical, 5)
+            .background {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.20, green: 0.145, blue: 0.115)
+                            .opacity(0.48),
+                        CozyTheme.background.opacity(0.08)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
 
             // Keep the video at a natural 16:9 ratio.
             YouTubePlayer(
@@ -117,11 +161,65 @@ struct VideoPlayerSheet: View {
             )
             .frame(maxWidth: .infinity)
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
-            .frame(maxHeight: 250)
             .clipShape(RoundedRectangle(cornerRadius: 17))
-            .padding(.horizontal, 12)
         }
         .padding(.top, 8)
+    }
+    
+    // MARK: - Player details panel
+
+    private var playerDetailsPanel: some View {
+        VStack(alignment: .leading, spacing: 17) {
+            videoInformation
+
+            Rectangle()
+                .fill(Color.white.opacity(0.075))
+                .frame(height: 1)
+                .padding(.horizontal, 18)
+
+            actionButtons
+        }
+        .padding(.vertical, 18)
+        .background {
+            LinearGradient(
+                stops: [
+                    .init(
+                        color: Color(red: 0.19, green: 0.13, blue: 0.10),
+                        location: 0
+                    ),
+                    .init(
+                        color: Color(red: 0.15, green: 0.105, blue: 0.085),
+                        location: 0.55
+                    ),
+                    .init(
+                        color: Color(red: 0.12, green: 0.09, blue: 0.075),
+                        location: 1
+                    )
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            CozyTheme.warmAccent.opacity(0.24),
+                            CozyTheme.warmAccent.opacity(0.04),
+                            .clear
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .frame(height: 1)
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color.black.opacity(0.22))
+                .frame(height: 1)
+        }
     }
     
     // MARK: - Video information

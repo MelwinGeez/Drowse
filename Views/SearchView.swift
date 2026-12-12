@@ -280,7 +280,7 @@ struct SearchView: View {
         VStack(spacing: 13) {
             Text(suggestions[suggestionIndex])
                 .font(.system(size: 19, weight: .regular))
-                .foregroundStyle(CozyTheme.textPrimary.opacity(0.94))
+                .foregroundStyle(CozyTheme.textPrimary.opacity(0.96))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .frame(maxWidth: 310)
@@ -289,6 +289,37 @@ struct SearchView: View {
                 .blur(radius: suggestionVisible ? 0 : 18)
         }
         .frame(maxWidth: .infinity)
+        .frame(height: 190)
+        .background {
+            RadialGradient(
+                stops: [
+                    .init(
+                        color: Color(
+                            red: 0.48,
+                            green: 0.29,
+                            blue: 0.18
+                        ).opacity(0.36),
+                        location: 0
+                    ),
+                    .init(
+                        color: Color(
+                            red: 0.35,
+                            green: 0.22,
+                            blue: 0.15
+                        ).opacity(0.23),
+                        location: 0.42
+                    ),
+                    .init(
+                        color: .clear,
+                        location: 1
+                    )
+                ],
+                center: .center,
+                startRadius: 5,
+                endRadius: 175
+            )
+            .allowsHitTesting(false)
+        }
     }
 
     private func startSuggestionRotation() {
@@ -735,18 +766,18 @@ private struct TwinklingStars: View {
 
                     // Background waves are softer; foreground waves
                     // are slightly more visible to suggest depth.
-                    let opacity = 0.035 + Double(waveIndex) * 0.009
+                    let opacity = 0.105 + Double(waveIndex) * 0.022
 
                     // Soft atmospheric glow.
                     var glow = context
-                    glow.addFilter(.blur(radius: 17))
+                    glow.addFilter(.blur(radius: 20))
                     glow.stroke(
                         wavePath,
                         with: .color(
                             CozyTheme.warmAccent.opacity(opacity * 0.65)
                         ),
                         style: StrokeStyle(
-                            lineWidth: 15,
+                            lineWidth: 22,
                             lineCap: .round,
                             lineJoin: .round
                         )
@@ -759,7 +790,7 @@ private struct TwinklingStars: View {
                             CozyTheme.warmAccent.opacity(opacity)
                         ),
                         style: StrokeStyle(
-                            lineWidth: 1.8,
+                            lineWidth: 2.2,
                             lineCap: .round,
                             lineJoin: .round
                         )

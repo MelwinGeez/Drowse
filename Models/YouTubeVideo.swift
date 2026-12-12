@@ -18,6 +18,7 @@ struct YouTubeSearchItem: Decodable {
 
 struct YouTubeVideoID: Decodable {
     let videoId: String?
+    let channelId: String?
 }
 
 struct YouTubeSnippet: Decodable {

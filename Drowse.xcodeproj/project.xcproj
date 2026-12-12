@@ -44,6 +44,7 @@
       "kind": "group",
       "path": "Models",
       "children": [
+        { "path": "SearchFilters.swift", "target-membership": [ "Drowse/compile-sources" ] },
         { "path": "SleepModels.swift", "target-membership": [ "Drowse/compile-sources" ] },
         { "path": "YouTubeVideo.swift", "target-membership": [ "Drowse/compile-sources" ] },
       ],

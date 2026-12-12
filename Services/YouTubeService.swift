@@ -42,15 +42,74 @@ final class YouTubeService {
     func searchVideos(
         query: String,
         pageToken: String? = nil,
-        maxResults: Int = 25
+        maxResults: Int = 50,
+        filters: SearchFilters = SearchFilters(),
+        channelID: String? = nil
     ) async throws -> YouTubeSearchResponse {
 
         var parameters = [
             URLQueryItem(name: "part", value: "snippet"),
             URLQueryItem(name: "type", value: "video"),
             URLQueryItem(name: "q", value: query),
-            URLQueryItem(name: "maxResults", value: String(min(max(maxResults, 1), 50))),
+            URLQueryItem(
+                name: "maxResults",
+                value: String(min(max(maxResults, 1), 50))
+            ),
             URLQueryItem(name: "videoEmbeddable", value: "true"),
+            URLQueryItem(name: "regionCode", value: "SE"),
+            URLQueryItem(name: "safeSearch", value: "strict"),
+            URLQueryItem(name: "order", value: filters.sort.apiValue)
+        ]
+
+        if let channelID {
+            parameters.append(
+                URLQueryItem(name: "channelId", value: channelID)
+            )
+        }
+
+        if let duration = filters.duration.apiValue {
+            parameters.append(
+                URLQueryItem(name: "videoDuration", value: duration)
+            )
+        }
+
+        if let publishedAfter = filters.uploadDate.publishedAfter {
+            let formatter = ISO8601DateFormatter()
+            parameters.append(
+                URLQueryItem(
+                    name: "publishedAfter",
+                    value: formatter.string(from: publishedAfter)
+                )
+            )
+        }
+
+        if let pageToken {
+            parameters.append(
+                URLQueryItem(name: "pageToken", value: pageToken)
+            )
+        }
+
+        return try await performRequest(
+            endpoint: "search",
+            parameters: parameters,
+            responseType: YouTubeSearchResponse.self
+        )
+    }
+
+    func searchChannels(
+        query: String,
+        pageToken: String? = nil,
+        maxResults: Int = 25
+    ) async throws -> YouTubeSearchResponse {
+
+        var parameters = [
+            URLQueryItem(name: "part", value: "snippet"),
+            URLQueryItem(name: "type", value: "channel"),
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(
+                name: "maxResults",
+                value: String(min(max(maxResults, 1), 50))
+            ),
             URLQueryItem(name: "regionCode", value: "SE"),
             URLQueryItem(name: "safeSearch", value: "strict")
         ]
