@@ -11,6 +11,11 @@ struct SearchResultsView: View {
     let onBack: () -> Void
     let onSelectTab: (AppTab) -> Void
     
+    @State private var showingFilters = false
+    @State private var selectedDuration: ResultDurationFilter = .any
+    @State private var selectedUploadDate: ResultDateFilter = .any
+    @State private var selectedSort: ResultSortFilter = .relevance
+    
     var body: some View {
         ZStack {
             CozyTheme.background
@@ -30,6 +35,21 @@ struct SearchResultsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(isPresented: $showingFilters) {
+            SearchFiltersSheet(
+                duration: $selectedDuration,
+                uploadDate: $selectedUploadDate,
+                sort: $selectedSort,
+                onReset: {
+                    selectedDuration = .any
+                    selectedUploadDate = .any
+                    selectedSort = .relevance
+                }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
+        }
     }
     
     // MARK: - Header
@@ -112,11 +132,17 @@ struct SearchResultsView: View {
             switch selectedDuration {
             case .any:
                 matchesDuration = true
+
             case .short:
-                matchesDuration = (video.durationSeconds ?? 0) < 240
+                matchesDuration = (video.durationSeconds ?? Int.max) < 240
+
             case .medium:
-                let duration = video.durationSeconds ?? 0
-                matchesDuration = duration >= 240 && duration <= 1200
+                if let duration = video.durationSeconds {
+                    matchesDuration = duration >= 240 && duration <= 1200
+                } else {
+                    matchesDuration = false
+                }
+
             case .long:
                 matchesDuration = (video.durationSeconds ?? 0) > 1200
             }
@@ -183,8 +209,8 @@ struct SearchResultsView: View {
                 ForEach(filteredResults) { video in
                     SearchResultVideoCard(
                         video: video,
-                        store: store,
-                        onSelectTab: onSelectTab
+                        onSelectTab: onSelectTab,
+                        store: store
                     )
                 }
             }
@@ -211,21 +237,6 @@ struct SearchResultsView: View {
                 : "Try changing or clearing your filters."
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .sheet(isPresented: $showingFilters) {
-                SearchFiltersSheet(
-                    duration: $selectedDuration,
-                    uploadDate: $selectedUploadDate,
-                    sort: $selectedSort,
-                    onReset: {
-                        selectedDuration = .any
-                        selectedUploadDate = .any
-                        selectedSort = .relevance
-                    }
-                )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .preferredColorScheme(.dark)
-            }
         }
     }
     
@@ -236,11 +247,6 @@ struct SearchResultsView: View {
         let onSelectTab: (AppTab) -> Void
         
         @ObservedObject var store: DrowseStore
-        
-        @State private var showingFilters = false
-        @State private var selectedDuration: ResultDurationFilter = .any
-        @State private var selectedUploadDate: ResultDateFilter = .any
-        @State private var selectedSort: ResultSortFilter = .relevance
         
         private let thumbnailCornerRadius: CGFloat = 15
         
