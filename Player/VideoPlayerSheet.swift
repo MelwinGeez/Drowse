@@ -64,9 +64,10 @@ struct VideoPlayerSheet: View {
     }
     
     // MARK: - Player
-    
+
     private var playerSection: some View {
-        VStack(spacing: 9) {
+        VStack(spacing: 10) {
+            // Compact control row above the video.
             HStack {
                 Button {
                     store.collapsePlayer()
@@ -74,12 +75,19 @@ struct VideoPlayerSheet: View {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(CozyTheme.textPrimary)
-                        .frame(width: 42, height: 42)
-                        .background(CozyTheme.surface.opacity(0.92))
+                        .frame(width: 40, height: 40)
+                        .background(CozyTheme.surface)
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Minimize player")
+
+                Spacer()
+
+                Text("NOW PLAYING")
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(2)
+                    .foregroundStyle(CozyTheme.warmAccent)
 
                 Spacer()
 
@@ -89,8 +97,8 @@ struct VideoPlayerSheet: View {
                     Image(systemName: "gearshape")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(CozyTheme.textPrimary)
-                        .frame(width: 42, height: 42)
-                        .background(CozyTheme.surface.opacity(0.92))
+                        .frame(width: 40, height: 40)
+                        .background(CozyTheme.surface)
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -98,6 +106,7 @@ struct VideoPlayerSheet: View {
             }
             .padding(.horizontal, 18)
 
+            // Keep the video at a natural 16:9 ratio.
             YouTubePlayer(
                 controller: store.youtubePlayerController,
                 videoID: video.youtubeID,
@@ -107,10 +116,12 @@ struct VideoPlayerSheet: View {
                 )
             )
             .frame(maxWidth: .infinity)
-            .aspectRatio(16 / 9, contentMode: .fit)
+            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            .frame(maxHeight: 250)
             .clipShape(RoundedRectangle(cornerRadius: 17))
             .padding(.horizontal, 12)
         }
+        .padding(.top, 8)
     }
     
     // MARK: - Video information

@@ -35,7 +35,7 @@ struct SearchResultsView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(spacing: 13) {
+        HStack {
             Button(action: onBack) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
@@ -46,27 +46,11 @@ struct SearchResultsView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Back to search")
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Search results")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(CozyTheme.textPrimary)
-
-                Text(query)
-                    .font(.system(size: 12))
-                    .foregroundStyle(CozyTheme.textSecondary)
-                    .lineLimit(1)
-            }
-
             Spacer()
-
-            Text("\(results.count)")
-                .font(.system(size: 12, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(CozyTheme.textSecondary)
         }
         .padding(.horizontal, 18)
         .padding(.top, 12)
-        .padding(.bottom, 14)
+        .padding(.bottom, 4)
     }
 
     // MARK: - Results feed
