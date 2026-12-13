@@ -592,28 +592,28 @@ struct SearchResultsView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             filterRow(
-                                field: .duration,
                                 title: "Duration",
                                 selection: $duration,
-                                options: ResultDurationFilter.allCases
+                                options: ResultDurationFilter.allCases,
+                                field: .duration
                             )
 
                             filterDivider
 
                             filterRow(
-                                field: .uploadDate,
-                                title: "Upload date",
-                                selection: $uploadDate,
-                                options: ResultDateFilter.allCases
+                                title: "Duration",
+                                selection: $duration,
+                                options: ResultDurationFilter.allCases,
+                                field: .duration
                             )
 
                             filterDivider
 
                             filterRow(
-                                field: .sort,
-                                title: "Sort by",
-                                selection: $sort,
-                                options: ResultSortFilter.allCases
+                                title: "Duration",
+                                selection: $duration,
+                                options: ResultDurationFilter.allCases,
+                                field: .duration
                             )
 
                             Button {

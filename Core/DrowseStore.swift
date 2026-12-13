@@ -276,14 +276,6 @@ final class DrowseStore: ObservableObject {
                 id: customID,
                 forceNetwork: forceNetwork
             )
-            let filters = forceNetwork
-                ? SearchFilters(sort: .newest)
-                : SearchFilters()
-
-            let response = try await youtubeService.searchVideos(
-                query: query,
-                filters: filters
-            )
             return
         }
         
@@ -393,8 +385,13 @@ final class DrowseStore: ObservableObject {
         """)
 
         do {
+            let filters = forceNetwork
+                ? SearchFilters(sort: .newest)
+                : SearchFilters()
+
             let response = try await youtubeService.searchVideos(
-                query: query
+                query: query,
+                filters: filters
             )
 
             print("""
@@ -639,7 +636,7 @@ final class DrowseStore: ObservableObject {
             homeVideos = videos
             isLoadingFeed = false
 
-            feedStatusNote = mergedVideos.isEmpty
+            feedStatusNote = videos.isEmpty
                 ? "No videos were found. Try another category."
                 : nil
 
@@ -957,14 +954,15 @@ final class DrowseStore: ObservableObject {
             return SleepVideo(
                 id: UUID().uuidString,
                 youtubeID: videoID,
-                title: item.snippet.title,
                 channel: item.snippet.channelTitle,
                 category: category,
                 subtitleText: item.snippet.description ?? "",
                 accentSymbol: "moon.stars.fill",
-                customThumbnailURL: thumbnailURL, description: videoMetadata?.description
-                ?? item.snippet.description
-                ?? "",
+                customThumbnailURL: thumbnailURL,
+                title: item.snippet.title,
+                description: videoMetadata?.description
+                    ?? item.snippet.description
+                    ?? "",
                 badgeText: category.rawValue,
                 durationSeconds: videoMetadata?.durationSeconds,
                 publishedAt: videoMetadata?.publishedAt,

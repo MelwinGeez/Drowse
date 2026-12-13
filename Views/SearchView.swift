@@ -698,13 +698,15 @@ struct SearchView: View {
             return SleepVideo(
                 id: videoID,
                 youtubeID: videoID,
-                title: item.snippet.title,
                 channel: item.snippet.channelTitle,
                 category: .forYou,
                 subtitleText: item.snippet.description ?? "",
                 accentSymbol: "magnifyingglass",
                 customThumbnailURL: thumbnail.flatMap { URL(string: $0.url) },
-                description: metadata[videoID]?.description ?? item.snippet.description ?? "",
+                title: item.snippet.title,
+                description: metadata[videoID]?.description
+                    ?? item.snippet.description
+                    ?? "",
                 badgeText: "Search",
                 durationSeconds: metadata[videoID]?.durationSeconds,
                 publishedAt: metadata[videoID]?.publishedAt,
