@@ -181,7 +181,6 @@ enum AppTab: String, CaseIterable, Identifiable {
 struct SleepVideo: Identifiable, Hashable, Codable {
     let id: String
     let youtubeID: String
-    let title: String
     let channel: String
     let category: SleepCategory
     let subtitleText: String
@@ -189,6 +188,7 @@ struct SleepVideo: Identifiable, Hashable, Codable {
     let customThumbnailURL: URL?
 
     // New optional metadata. Existing saved videos can decode without it.
+    var title: String
     var description: String
     var badgeText: String
     var durationSeconds: Int? = nil

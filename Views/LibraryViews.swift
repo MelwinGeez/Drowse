@@ -71,7 +71,7 @@ struct HistoryView: View {
                         video: video,
                         store: store,
                         showsHistoryRemoval: true,
-                        isHistory: true
+                        isHistory: true,
                     )
                     .rotationEffect(
                         .degrees(
@@ -346,9 +346,10 @@ private struct LibraryVideoRow: View {
                         .clipShape(Circle())
                 }
                 .frame(
-                    width: isHistory ? 150 : 125,
-                    height: isHistory ? 100 : 82
+                    width: isHistory ? 160 : 125,
+                    height: isHistory ? 90 : 82
                 )
+                .clipped()
                 .clipShape(RoundedRectangle(cornerRadius: 11))
             }
             .buttonStyle(.plain)

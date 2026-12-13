@@ -46,7 +46,7 @@ struct SearchResultsView: View {
                     selectedSort = sort
                 }
             )
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .preferredColorScheme(.dark)
         }
@@ -545,6 +545,12 @@ struct SearchResultsView: View {
         @State private var sort: ResultSortFilter
         @State private var expandedFilter: FilterField? = nil
 
+        private enum FilterField: Hashable {
+            case duration
+            case uploadDate
+            case sort
+        }
+
         let onApply: (
             ResultDurationFilter,
             ResultDateFilter,
@@ -688,27 +694,24 @@ struct SearchResultsView: View {
                 .padding(.vertical, 3)
         }
 
-        private func filterRow<
-            Option: RawRepresentable & CaseIterable & Identifiable
-        >(
-            field: FilterField,
+        private func filterRow<Option: RawRepresentable & CaseIterable & Identifiable>(
             title: String,
             selection: Binding<Option>,
-            options: Option.AllCases
+            options: Option.AllCases,
+            field: FilterField
         ) -> some View
         where
             Option.RawValue == String,
             Option.AllCases: RandomAccessCollection,
             Option.AllCases.Element == Option {
 
-            VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    var transaction = Transaction()
-                    transaction.animation = nil
+            let isExpanded = expandedFilter == field
 
-                    withTransaction(transaction) {
-                        expandedFilter =
-                            expandedFilter == field ? nil : field
+            return VStack(spacing: 0) {
+                // Main row: title, selected value and arrow.
+                Button {
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        expandedFilter = isExpanded ? nil : field
                     }
                 } label: {
                     HStack(spacing: 14) {
@@ -724,42 +727,30 @@ struct SearchResultsView: View {
 
                         Spacer(minLength: 12)
 
-                        Image(
-                            systemName: expandedFilter == field
-                                ? "chevron.up"
-                                : "chevron.down"
-                        )
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(
-                            CozyTheme.textSecondary.opacity(0.85)
-                        )
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(CozyTheme.textSecondary.opacity(0.8))
+                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 17)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
-                if expandedFilter == field {
+                // Dropdown options.
+                if isExpanded {
                     VStack(spacing: 0) {
                         ForEach(options) { option in
                             Button {
-                                var transaction = Transaction()
-                                transaction.animation = nil
+                                selection.wrappedValue = option
 
-                                withTransaction(transaction) {
-                                    selection.wrappedValue = option
+                                withAnimation(.easeInOut(duration: 0.28)) {
                                     expandedFilter = nil
                                 }
                             } label: {
                                 HStack {
                                     Text(option.rawValue)
-                                        .font(
-                                            .system(
-                                                size: 13,
-                                                weight: .medium
-                                            )
-                                        )
+                                        .font(.system(size: 13, weight: .medium))
                                         .foregroundStyle(
                                             selection.wrappedValue.id == option.id
                                                 ? CozyTheme.warmAccent
@@ -770,26 +761,27 @@ struct SearchResultsView: View {
 
                                     if selection.wrappedValue.id == option.id {
                                         Image(systemName: "checkmark")
-                                            .font(.system(size: 11, weight: .semibold))
+                                            .font(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(CozyTheme.warmAccent)
                                     }
                                 }
-                                .padding(.horizontal, 13)
+                                .padding(.horizontal, 14)
                                 .padding(.vertical, 12)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(7)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
                     .background {
                         RoundedRectangle(cornerRadius: 13)
                             .fill(
                                 LinearGradient(
                                     colors: [
-                                        Color(red: 0.36, green: 0.25, blue: 0.19),
-                                        Color(red: 0.29, green: 0.20, blue: 0.16)
+                                        Color(red: 0.30, green: 0.21, blue: 0.16),
+                                        Color(red: 0.23, green: 0.16, blue: 0.13),
+                                        Color(red: 0.19, green: 0.14, blue: 0.12)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
@@ -799,19 +791,15 @@ struct SearchResultsView: View {
                     .overlay {
                         RoundedRectangle(cornerRadius: 13)
                             .strokeBorder(
-                                Color.white.opacity(0.10),
-                                lineWidth: 0.7
+                                CozyTheme.warmAccent.opacity(0.13),
+                                lineWidth: 0.8
                             )
                     }
-                    .shadow(
-                        color: .black.opacity(0.22),
-                        radius: 12,
-                        y: 5
+                    .transition(
+                        .move(edge: .top).combined(with: .opacity)
                     )
-                    .padding(.bottom, 9)
                 }
             }
-            .zIndex(expandedFilter == field ? 2 : 0)
         }
     }
 }

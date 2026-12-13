@@ -73,8 +73,8 @@ struct YouTubeSnippet: Decodable {
 
 // MARK: - HTML entity decoding
 
-private extension String {
-    var decodingHTMLEntities: String {
+    extension String {
+        var decodingHTMLEntities: String {
         var result = self
 
         let namedEntities: [(String, String)] = [
@@ -88,7 +88,7 @@ private extension String {
         ]
 
         // Decode twice to handle accidentally double-encoded text.
-        for _ in 0..<2 {
+        for _ in 0..<5 {
             for (entity, replacement) in namedEntities {
                 result = result.replacingOccurrences(
                     of: entity,

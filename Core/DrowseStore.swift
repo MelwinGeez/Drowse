@@ -35,10 +35,9 @@ final class DrowseStore: ObservableObject {
     @Published private(set) var hasWatchLaterPlaylist = false
 
     // MARK: - Video player
-
+    @Published var isImmersed = false
     @Published private(set) var activeVideo: SleepVideo? = nil
     @Published private(set) var isPlaying = false
-
     @Published private(set) var isPlayerExpanded = false
     @Published private(set) var isMiniPlayerVisible = false
 
@@ -132,7 +131,7 @@ final class DrowseStore: ObservableObject {
     private func restoreSavedState() {
         let state = DrowsePersistence.load()
         
-        historyVideos = state.historyVideos
+        historyVideos = state.historyVideos.map(cleanStoredVideo)
         savedVideoIDs = state.savedVideoIDs
         historyWatchDates = state.historyWatchDates ?? [:]
         followedChannels = state.followedChannels
@@ -143,7 +142,10 @@ final class DrowseStore: ObservableObject {
         // while preserving the user's cached feed for every category.
         selectedCategory = .forYou
 
-        categoryCache = state.categoryCache
+        categoryCache = state.categoryCache.mapValues { videos in
+            videos.map(cleanStoredVideo)
+        }
+        
         nextPageTokens = state.nextPageTokens
         queryVariantIndices = state.queryVariantIndices
         activeSearchQueries = state.activeSearchQueries
@@ -171,6 +173,13 @@ final class DrowseStore: ObservableObject {
             homeVideos = personalizeForYou(homeVideos)
             categoryCache[.forYou] = homeVideos
         }
+    }
+    
+    private func cleanStoredVideo(_ video: SleepVideo) -> SleepVideo {
+        var cleaned = video
+        cleaned.title = video.title.decodingHTMLEntities
+        cleaned.description = video.description.decodingHTMLEntities
+        return cleaned
     }
 
     private func saveState() {
@@ -266,6 +275,14 @@ final class DrowseStore: ObservableObject {
             await loadCustomCategoryFeed(
                 id: customID,
                 forceNetwork: forceNetwork
+            )
+            let filters = forceNetwork
+                ? SearchFilters(sort: .newest)
+                : SearchFilters()
+
+            let response = try await youtubeService.searchVideos(
+                query: query,
+                filters: filters
             )
             return
         }
@@ -622,8 +639,8 @@ final class DrowseStore: ObservableObject {
             homeVideos = videos
             isLoadingFeed = false
 
-            feedStatusNote = videos.isEmpty
-                ? "No videos were found. Try changing your search terms."
+            feedStatusNote = mergedVideos.isEmpty
+                ? "No videos were found. Try another category."
                 : nil
 
         } catch {
@@ -1136,6 +1153,7 @@ final class DrowseStore: ObservableObject {
     func openVideo(_ video: SleepVideo) {
         activeVideo = video
         isPlaying = true
+        isImmersed = false
 
         isPlayerExpanded = true
         isMiniPlayerVisible = false
@@ -1508,12 +1526,7 @@ final class DrowseStore: ObservableObject {
 
                 self.sleepMinutesRemaining -= 1
             }
-
-            if self.blackoutWhenTimerEnds {
-                self.beginFadeToSleep()
-            } else {
-                self.setPlaying(false)
-            }
+            self.beginFadeToSleep()
         }
     }
 

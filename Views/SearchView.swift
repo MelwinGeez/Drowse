@@ -275,7 +275,9 @@ struct SearchView: View {
         errorMessage = nil
         hasSubmittedSearch = false
 
-        onDismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+            onDismiss()
+        }
     }
 
     // MARK: - Search field

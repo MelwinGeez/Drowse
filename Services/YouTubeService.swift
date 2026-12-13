@@ -111,6 +111,7 @@ final class YouTubeService {
                 value: String(min(max(maxResults, 1), 50))
             ),
             URLQueryItem(name: "regionCode", value: "SE"),
+            URLQueryItem(name: "relevanceLanguage", value: "en"),
             URLQueryItem(name: "safeSearch", value: "strict")
         ]
 

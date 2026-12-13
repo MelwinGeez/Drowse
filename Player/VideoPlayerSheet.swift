@@ -4,6 +4,40 @@
 
 import SwiftUI
 
+private struct VideoConnectedPanelShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let shoulder: CGFloat = 17
+        let curve: CGFloat = 11
+
+        var path = Path()
+
+        path.move(to: CGPoint(x: 0, y: 0))
+
+        path.addQuadCurve(
+            to: CGPoint(x: shoulder, y: curve),
+            control: CGPoint(x: shoulder * 0.35, y: 0)
+        )
+
+        path.addLine(
+            to: CGPoint(x: rect.width - shoulder, y: curve)
+        )
+
+        path.addQuadCurve(
+            to: CGPoint(x: rect.width, y: 0),
+            control: CGPoint(
+                x: rect.width - shoulder * 0.35,
+                y: 0
+            )
+        )
+
+        path.addLine(to: CGPoint(x: rect.width, y: rect.height))
+        path.addLine(to: CGPoint(x: 0, y: rect.height))
+        path.closeSubpath()
+
+        return path
+    }
+}
+
 struct VideoPlayerSheet: View {
     let video: SleepVideo
     
@@ -166,52 +200,26 @@ struct VideoPlayerSheet: View {
     // MARK: - Player details panel
 
     private var playerDetailsPanel: some View {
-        VStack(alignment: .leading, spacing: 17) {
+        VStack(alignment: .leading, spacing: 15) {
             videoInformation
-
-            Rectangle()
-                .fill(Color.white.opacity(0.075))
-                .frame(height: 1)
-                .padding(.horizontal, 18)
 
             actionButtons
         }
-        .padding(.top, 19)
-        .padding(.bottom, 22)
+        .padding(.top, 23)
+        .padding(.bottom, 17)
         .background {
-            ZStack {
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.30, green: 0.19, blue: 0.145),
-                        Color(red: 0.25, green: 0.16, blue: 0.13),
-                        Color(red: 0.19, green: 0.125, blue: 0.105)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-
-                RadialGradient(
-                    colors: [
-                        CozyTheme.warmAccent.opacity(0.20),
-                        .clear
-                    ],
-                    center: .topTrailing,
-                    startRadius: 5,
-                    endRadius: 330
-                )
-
-                RadialGradient(
-                    colors: [
-                        Color(red: 0.48, green: 0.25, blue: 0.19)
-                            .opacity(0.15),
-                        .clear
-                    ],
-                    center: .bottomLeading,
-                    startRadius: 5,
-                    endRadius: 280
-                )
-            }
+            LinearGradient(
+                colors: [
+                    Color(red: 0.115, green: 0.087, blue: 0.075),
+                    Color(red: 0.105, green: 0.080, blue: 0.070),
+                    Color(red: 0.090, green: 0.070, blue: 0.063)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .clipShape(VideoConnectedPanelShape())
         }
+        .padding(.top, -11)
     }
     
     // MARK: - Video information
@@ -239,46 +247,142 @@ struct VideoPlayerSheet: View {
     // MARK: - Actions
     
     private var actionButtons: some View {
-        HStack(spacing: 0) {
-            actionButton(
-                symbol: store.isLiked(video) ? "hand.thumbsup.fill" : "hand.thumbsup",
-                title: "Like",
-                selected: store.isLiked(video)
-            ) {
-                store.toggleLike(video)
-            }
-            
-            actionButton(
-                symbol: store.isDisliked(video) ? "hand.thumbsdown.fill" : "hand.thumbsdown",
-                title: "Dislike",
-                selected: store.isDisliked(video)
-            ) {
-                store.toggleDislike(video)
-            }
-            
-            actionButton(
-                symbol: store.isInWatchLater(video) ? "clock.fill" : "clock",
-                title: "Watch Later",
-                selected: store.isInWatchLater(video)
-            ) {
-                store.toggleWatchLater(video)
-            }
-            
-            
-            if let shareURL = URL(
-                string: "https://www.youtube.com/watch?v=\(video.youtubeID)"
-            ) {
-                ShareLink(item: shareURL) {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 17) {
+                // Like
+                actionButton(
+                    symbol: store.isLiked(video)
+                        ? "hand.thumbsup.fill"
+                        : "hand.thumbsup",
+                    title: "Like",
+                    selected: store.isLiked(video)
+                ) {
+                    store.toggleLike(video)
+                }
+
+                // Dislike
+                actionButton(
+                    symbol: store.isDisliked(video)
+                        ? "hand.thumbsdown.fill"
+                        : "hand.thumbsdown",
+                    title: "Dislike",
+                    selected: store.isDisliked(video)
+                ) {
+                    store.toggleDislike(video)
+                }
+
+                // Watch Later
+                actionButton(
+                    symbol: store.isInWatchLater(video)
+                        ? "clock.fill"
+                        : "clock",
+                    title: "Watch Later",
+                    selected: store.isInWatchLater(video)
+                ) {
+                    store.toggleWatchLater(video)
+                }
+
+                // Share
+                if let shareURL = URL(
+                    string: "https://www.youtube.com/watch?v=\(video.youtubeID)"
+                ) {
+                    ShareLink(item: shareURL) {
+                        actionLabel(
+                            symbol: "square.and.arrow.up",
+                            title: "Share",
+                            selected: false
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                // Sleep timer
+                Menu {
+                    ForEach([15, 30, 45, 60, 90, 120], id: \.self) { minutes in
+                        Button("\(minutes) minutes") {
+                            store.setSleepTimer(minutes: minutes)
+                        }
+                    }
+
+                    Divider()
+
+                    Button(role: .destructive) {
+                        store.cancelSleepTimer()
+                    } label: {
+                        Label("Cancel timer", systemImage: "xmark.circle")
+                    }
+                    .disabled(store.sleepMinutesRemaining == 0)
+                } label: {
                     actionLabel(
-                        symbol: "square.and.arrow.up",
-                        title: "Share",
+                        symbol: "timer",
+                        title: "Timer",
+                        selected: store.sleepMinutesRemaining > 0
+                    )
+                }
+
+                // Maximum feed video length
+                Menu {
+                    ForEach(
+                        [
+                            ("15 minutes", 15 * 60),
+                            ("30 minutes", 30 * 60),
+                            ("45 minutes", 45 * 60),
+                            ("1 hour", 60 * 60),
+                            ("2 hours", 2 * 60 * 60),
+                            ("4 hours", 4 * 60 * 60),
+                            ("8 hours", 8 * 60 * 60),
+                            ("Unlimited", 0)
+                        ],
+                        id: \.1
+                    ) { option in
+                        Button {
+                            store.maximumFeedDurationSeconds = option.1
+                        } label: {
+                            if store.maximumFeedDurationSeconds == option.1 {
+                                Label(option.0, systemImage: "checkmark")
+                            } else {
+                                Text(option.0)
+                            }
+                        }
+                    }
+                } label: {
+                    actionLabel(
+                        symbol: "hourglass",
+                        title: "Feed length",
                         selected: false
+                    )
+                }
+
+                // Immerse
+                Button {
+                    withAnimation(.easeInOut(duration: 1.2)) {
+                        store.isImmersed.toggle()
+                    }
+                } label: {
+                    actionLabel(
+                        symbol: store.isImmersed ? "sun.max" : "moon.zzz",
+                        title: store.isImmersed ? "Normal" : "Immerse",
+                        selected: store.isImmersed
                     )
                 }
                 .buttonStyle(.plain)
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
         }
-        .padding(.horizontal, 9)
+        .scrollIndicators(.hidden)
+        .mask {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.06),
+                    .init(color: .black, location: 0.94),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        }
     }
     
     private func actionButton(
@@ -312,8 +416,23 @@ struct VideoPlayerSheet: View {
         .foregroundStyle(
             selected ? CozyTheme.warmAccent : CozyTheme.textSecondary
         )
-        .frame(maxWidth: .infinity)
+        .frame(width: 72)
         .contentShape(Rectangle())
+    }
+    
+    private func immersionDim<Content: View>(
+        _ content: Content
+    ) -> some View {
+        content
+            .overlay {
+                Color.black
+                    .opacity(store.isImmersed ? 0.62 : 0)
+                    .allowsHitTesting(false)
+            }
+            .animation(
+                .easeInOut(duration: 1.2),
+                value: store.isImmersed
+            )
     }
     
     // MARK: - Channel
