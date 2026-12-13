@@ -536,10 +536,49 @@ struct SearchResultsView: View {
         case sort
     }
     
+    private enum ResultFeedLengthFilter: String, CaseIterable, Identifiable {
+        case fifteenMinutes = "15 minutes"
+        case thirtyMinutes = "30 minutes"
+        case fortyFiveMinutes = "45 minutes"
+        case oneHour = "1 hour"
+        case twoHours = "2 hours"
+        case fourHours = "4 hours"
+        case eightHours = "8 hours"
+        case unlimited = "Unlimited"
+
+        var id: String { rawValue }
+
+        var seconds: Int {
+            switch self {
+            case .fifteenMinutes: return 15 * 60
+            case .thirtyMinutes: return 30 * 60
+            case .fortyFiveMinutes: return 45 * 60
+            case .oneHour: return 60 * 60
+            case .twoHours: return 2 * 60 * 60
+            case .fourHours: return 4 * 60 * 60
+            case .eightHours: return 8 * 60 * 60
+            case .unlimited: return 0
+            }
+        }
+
+        static func from(seconds: Int) -> Self {
+            switch seconds {
+            case 15 * 60: return .fifteenMinutes
+            case 45 * 60: return .fortyFiveMinutes
+            case 60 * 60: return .oneHour
+            case 2 * 60 * 60: return .twoHours
+            case 4 * 60 * 60: return .fourHours
+            case 8 * 60 * 60: return .eightHours
+            case 0: return .unlimited
+            default: return .thirtyMinutes
+            }
+        }
+    }
     
     private struct SearchFiltersSheet: View {
         @Environment(\.dismiss) private var dismiss
 
+        @State private var feedLength
         @State private var duration: ResultDurationFilter
         @State private var uploadDate: ResultDateFilter
         @State private var sort: ResultSortFilter
@@ -614,6 +653,13 @@ struct SearchResultsView: View {
                                 selection: $sort,
                                 options: ResultSortFilter.allCases,
                                 field: .sort
+                            )
+                            
+                            filterRow(
+                                title: "Feed length",
+                                selection: $feedLength,
+                                options: ResultFeedLengthFilter.allCases,
+                                field: .feedLength
                             )
 
                             Button {

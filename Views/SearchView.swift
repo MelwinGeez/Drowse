@@ -93,13 +93,9 @@ struct SearchView: View {
 
                 searchBar
                     .padding(.top, 18)
-
-                if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    idleSuggestions
-                        .padding(.top, 28)
-                        .frame(maxHeight: .infinity)
-                } else if !liveSuggestions.isEmpty {
+                
                     autocompleteSuggestions
+                
                         .padding(.top, 22)
                         .frame(maxHeight: .infinity, alignment: .top)
                 } else {

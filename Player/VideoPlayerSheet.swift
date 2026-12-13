@@ -43,13 +43,9 @@ struct VideoPlayerSheet: View {
     
     @ObservedObject var store: DrowseStore
     
-    @State private var showingSettings = false
     @State private var showingReportAlert = false
     @State private var isDescriptionExpanded = false
     
-    @AppStorage("Drowse.AdaptiveVideoLightEnabled")
-    
-    private var adaptiveVideoLightEnabled = false
     private var descriptionText: String {
         video.description.isEmpty
             ? "No description available."
@@ -123,11 +119,6 @@ struct VideoPlayerSheet: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showingSettings) {
-            VideoSettingsSheet(store: store)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
         .alert("Report video", isPresented: $showingReportAlert) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -217,7 +208,16 @@ struct VideoPlayerSheet: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            .clipShape(VideoConnectedPanelShape())
+            .clipShape(
+                UnevenRoundedRectangle(
+                    cornerRadii: .init(
+                        topLeading: 17,
+                        bottomLeading: 0,
+                        bottomTrailing: 0,
+                        topTrailing: 17
+                    )
+                )
+            )
         }
         .padding(.top, -11)
     }
@@ -320,32 +320,7 @@ struct VideoPlayerSheet: View {
                     )
                 }
 
-                // Maximum feed video length
-                Menu {
-                    ForEach(
-                        [
-                            ("15 minutes", 15 * 60),
-                            ("30 minutes", 30 * 60),
-                            ("45 minutes", 45 * 60),
-                            ("1 hour", 60 * 60),
-                            ("2 hours", 2 * 60 * 60),
-                            ("4 hours", 4 * 60 * 60),
-                            ("8 hours", 8 * 60 * 60),
-                            ("Unlimited", 0)
-                        ],
-                        id: \.1
-                    ) { option in
-                        Button {
-                            store.maximumFeedDurationSeconds = option.1
-                        } label: {
-                            if store.maximumFeedDurationSeconds == option.1 {
-                                Label(option.0, systemImage: "checkmark")
-                            } else {
-                                Text(option.0)
-                            }
-                        }
-                    }
-                } label: {
+                primaryAction: {
                     actionLabel(
                         symbol: "hourglass",
                         title: "Feed length",
