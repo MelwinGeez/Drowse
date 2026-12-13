@@ -45,7 +45,7 @@ final class DrowseStore: ObservableObject {
 
     // MARK: - Sleep settings
 
-    @Published var sleepMinutesRemaining = 30
+    @Published var sleepMinutesRemaining = 0
     @Published var fadeOutSeconds = 60
 
     // Maximum length for videos in the regular feeds. Zero means unlimited.

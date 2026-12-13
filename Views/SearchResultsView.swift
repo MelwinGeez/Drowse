@@ -601,19 +601,19 @@ struct SearchResultsView: View {
                             filterDivider
 
                             filterRow(
-                                title: "Duration",
-                                selection: $duration,
-                                options: ResultDurationFilter.allCases,
-                                field: .duration
+                                title: "Upload date",
+                                selection: $uploadDate,
+                                options: ResultDateFilter.allCases,
+                                field: .uploadDate
                             )
 
                             filterDivider
 
                             filterRow(
-                                title: "Duration",
-                                selection: $duration,
-                                options: ResultDurationFilter.allCases,
-                                field: .duration
+                                title: "Sort by",
+                                selection: $sort,
+                                options: ResultSortFilter.allCases,
+                                field: .sort
                             )
 
                             Button {
@@ -775,18 +775,24 @@ struct SearchResultsView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background {
-                        RoundedRectangle(cornerRadius: 13)
+                        RoundedRectangle(cornerRadius: 11)
                             .fill(
                                 LinearGradient(
                                     colors: [
-                                        Color(red: 0.30, green: 0.21, blue: 0.16),
-                                        Color(red: 0.23, green: 0.16, blue: 0.13),
-                                        Color(red: 0.19, green: 0.14, blue: 0.12)
+                                        Color(red: 0.57, green: 0.38, blue: 0.26),
+                                        Color(red: 0.39, green: 0.25, blue: 0.18)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
                             )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 11)
+                                    .strokeBorder(
+                                        CozyTheme.warmAccent.opacity(0.24),
+                                        lineWidth: 0.8
+                                    )
+                            }
                     }
                     .overlay {
                         RoundedRectangle(cornerRadius: 13)

@@ -57,6 +57,7 @@ final class YouTubeService {
             ),
             URLQueryItem(name: "videoEmbeddable", value: "true"),
             URLQueryItem(name: "regionCode", value: "SE"),
+            URLQueryItem(name: "relevanceLanguage", value: "en"),
             URLQueryItem(name: "safeSearch", value: "strict"),
             URLQueryItem(name: "order", value: filters.sort.apiValue)
         ]

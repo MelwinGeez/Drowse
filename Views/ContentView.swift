@@ -125,7 +125,7 @@ struct ContentView: View {
                             )
                         )
                     }
-                    .zIndex(5)
+                    .zIndex(isSearchResultsPresented ? 25 : 5)
                 }
             }
             // Blur the app behind the Search landing page only.
