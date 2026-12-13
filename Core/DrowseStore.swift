@@ -149,10 +149,12 @@ final class DrowseStore: ObservableObject {
         activeSearchQueries = state.activeSearchQueries
         lastRefreshDates = state.lastRefreshDates
 
-        homeVideos = balanceVideoDurations(
+        let cachedForYouVideos = balanceVideoDurations(
             categoryCache[.forYou] ?? [],
             category: .forYou
         )
+
+        homeVideos = personalizeForYou(cachedForYouVideos)
         playlists = DrowsePlaylistPersistence.loadPlaylists()
         customCategories = DrowseCustomCategoryPersistence.load()
 
@@ -163,6 +165,11 @@ final class DrowseStore: ObservableObject {
 
         if hasWatchLaterPlaylist {
             DrowsePlaylistPersistence.setWatchLaterCreated(true)
+        }
+        if selectedCategory == .forYou,
+           selectedCustomCategoryID == nil {
+            homeVideos = personalizeForYou(homeVideos)
+            categoryCache[.forYou] = homeVideos
         }
     }
 
@@ -474,7 +481,11 @@ final class DrowseStore: ObservableObject {
 
             // Genuinely unseen videos appear first.
             // Previously visible videos remain available further down.
-            let mergedVideos = freshVideos + reorderedExistingVideos
+            let combinedVideos = freshVideos + reorderedExistingVideos
+
+            let mergedVideos = category == .forYou
+                ? personalizeForYou(combinedVideos)
+                : combinedVideos
 
             categoryCache[category] = mergedVideos
             nextPageTokens[category] = response.nextPageToken
@@ -771,6 +782,121 @@ final class DrowseStore: ObservableObject {
         activeSearchQueries[category] = query
 
         return query
+    }
+    
+    private func personalizeForYou(
+        _ videos: [SleepVideo]
+    ) -> [SleepVideo] {
+        guard !historyVideos.isEmpty else {
+            return videos
+        }
+
+        let recentHistory = Array(historyVideos.prefix(30))
+
+        // Avoid immediately recommending the most recently watched videos.
+        let recentlyWatchedIDs = Set(
+            recentHistory.prefix(12).map(\.youtubeID)
+        )
+
+        var keywordWeights: [String: Double] = [:]
+        var channelWeights: [String: Double] = [:]
+
+        for (index, watchedVideo) in recentHistory.enumerated() {
+            let weight = max(
+                0.6,
+                3.0 - Double(index) * 0.08
+            )
+
+            for keyword in recommendationKeywords(
+                in: watchedVideo.title
+            ) {
+                keywordWeights[keyword, default: 0] += weight
+            }
+
+            channelWeights[watchedVideo.channel, default: 0] += weight
+        }
+
+        // Likes are a stronger indication of interest.
+        for likedVideo in likedVideos {
+            for keyword in recommendationKeywords(
+                in: likedVideo.title
+            ) {
+                keywordWeights[keyword, default: 0] += 2.5
+            }
+
+            channelWeights[likedVideo.channel, default: 0] += 2.5
+        }
+
+        let unseenVideos = videos.filter {
+            !recentlyWatchedIDs.contains($0.youtubeID)
+        }
+
+        // Keep the feed populated if every available result was watched recently.
+        let candidates = unseenVideos.isEmpty ? videos : unseenVideos
+
+        return candidates.enumerated()
+            .sorted { first, second in
+                let firstScore = recommendationScore(
+                    for: first.element,
+                    keywordWeights: keywordWeights,
+                    channelWeights: channelWeights
+                )
+
+                let secondScore = recommendationScore(
+                    for: second.element,
+                    keywordWeights: keywordWeights,
+                    channelWeights: channelWeights
+                )
+
+                if firstScore == secondScore {
+                    return first.offset < second.offset
+                }
+
+                return firstScore > secondScore
+            }
+            .map(\.element)
+    }
+
+    private func recommendationScore(
+        for video: SleepVideo,
+        keywordWeights: [String: Double],
+        channelWeights: [String: Double]
+    ) -> Double {
+        let titleKeywords = recommendationKeywords(
+            in: video.title
+        )
+
+        let keywordScore = titleKeywords.reduce(0.0) {
+            $0 + keywordWeights[$1, default: 0]
+        }
+
+        let channelScore =
+            channelWeights[video.channel, default: 0] * 0.65
+
+        let followedChannelBonus =
+            followedChannels.contains(video.channel) ? 4.0 : 0.0
+
+        return keywordScore + channelScore + followedChannelBonus
+    }
+
+    private func recommendationKeywords(
+        in text: String
+    ) -> [String] {
+        let ignoredWords: Set<String> = [
+            "the", "and", "for", "with", "from",
+            "this", "that", "your", "you", "are",
+            "was", "have", "has", "not", "but",
+            "part", "episode", "full", "official",
+            "into", "over", "under", "about"
+        ]
+
+        return text.lowercased()
+            .components(
+                separatedBy: CharacterSet.letters.inverted
+            )
+            .filter {
+                $0.count >= 3 && !ignoredWords.contains($0)
+            }
     }
 
     private func makeSleepVideos(

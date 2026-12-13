@@ -530,12 +530,20 @@ struct SearchResultsView: View {
         var id: String { rawValue }
     }
     
+    private enum FilterField: Hashable {
+        case duration
+        case uploadDate
+        case sort
+    }
+    
+    
     private struct SearchFiltersSheet: View {
         @Environment(\.dismiss) private var dismiss
 
         @State private var duration: ResultDurationFilter
         @State private var uploadDate: ResultDateFilter
         @State private var sort: ResultSortFilter
+        @State private var expandedFilter: FilterField? = nil
 
         let onApply: (
             ResultDurationFilter,
@@ -560,22 +568,25 @@ struct SearchResultsView: View {
         }
 
         var body: some View {
-            NavigationStack {
-                ZStack {
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.17, green: 0.12, blue: 0.095),
-                            CozyTheme.background,
-                            Color(red: 0.115, green: 0.09, blue: 0.075)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .ignoresSafeArea()
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.17, green: 0.12, blue: 0.095),
+                        CozyTheme.background,
+                        Color(red: 0.115, green: 0.09, blue: 0.075)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+
+                VStack(spacing: 0) {
+                    header
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             filterRow(
+                                field: .duration,
                                 title: "Duration",
                                 selection: $duration,
                                 options: ResultDurationFilter.allCases
@@ -584,6 +595,7 @@ struct SearchResultsView: View {
                             filterDivider
 
                             filterRow(
+                                field: .uploadDate,
                                 title: "Upload date",
                                 selection: $uploadDate,
                                 options: ResultDateFilter.allCases
@@ -592,15 +604,22 @@ struct SearchResultsView: View {
                             filterDivider
 
                             filterRow(
+                                field: .sort,
                                 title: "Sort by",
                                 selection: $sort,
                                 options: ResultSortFilter.allCases
                             )
 
                             Button {
-                                duration = .any
-                                uploadDate = .any
-                                sort = .relevance
+                                var transaction = Transaction()
+                                transaction.animation = nil
+
+                                withTransaction(transaction) {
+                                    duration = .any
+                                    uploadDate = .any
+                                    sort = .relevance
+                                    expandedFilter = nil
+                                }
                             } label: {
                                 Text("Reset filters")
                                     .font(.system(size: 13, weight: .medium))
@@ -611,46 +630,55 @@ struct SearchResultsView: View {
 
                             Text("Filters apply to the results currently loaded.")
                                 .font(.system(size: 11))
-                                .foregroundStyle(CozyTheme.textSecondary.opacity(0.75))
+                                .foregroundStyle(
+                                    CozyTheme.textSecondary.opacity(0.75)
+                                )
                                 .padding(.top, 12)
                         }
                         .padding(.horizontal, 23)
-                        .padding(.top, 25)
+                        .padding(.top, 16)
                         .padding(.bottom, 30)
                     }
                     .scrollIndicators(.hidden)
                 }
-                .navigationTitle("Filters")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            onApply(duration, uploadDate, sort)
-                            dismiss()
-                        } label: {
-                            Text("Apply")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(CozyTheme.textPrimary)
-                                .frame(minWidth: 88, minHeight: 34)
-                                .background {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .fill(
-                                            Color(red: 0.42, green: 0.29, blue: 0.20)
-                                                .opacity(0.48)
-                                        )
-                                }
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .strokeBorder(
-                                            Color.white.opacity(0.10),
-                                            lineWidth: 0.7
-                                        )
-                                }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
             }
+            .presentationBackground(.clear)
+            .preferredColorScheme(.dark)
+        }
+
+        private var header: some View {
+            HStack {
+                Text("Filters")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(CozyTheme.textPrimary)
+
+                Spacer()
+
+                Button {
+                    onApply(duration, uploadDate, sort)
+                    dismiss()
+                } label: {
+                    Text("Apply")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(CozyTheme.textPrimary)
+                        .frame(minWidth: 96, minHeight: 38)
+                        .background {
+                            RoundedRectangle(cornerRadius: 11)
+                                .fill(
+                                    Color(
+                                        red: 0.46,
+                                        green: 0.31,
+                                        blue: 0.22
+                                    )
+                                    .opacity(0.92)
+                                )
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 23)
+            .padding(.top, 17)
+            .padding(.bottom, 10)
         }
 
         private var filterDivider: some View {
@@ -660,7 +688,10 @@ struct SearchResultsView: View {
                 .padding(.vertical, 3)
         }
 
-        private func filterRow<Option: RawRepresentable & CaseIterable & Identifiable>(
+        private func filterRow<
+            Option: RawRepresentable & CaseIterable & Identifiable
+        >(
+            field: FilterField,
             title: String,
             selection: Binding<Option>,
             options: Option.AllCases
@@ -670,40 +701,117 @@ struct SearchResultsView: View {
             Option.AllCases: RandomAccessCollection,
             Option.AllCases.Element == Option {
 
-            Menu {
-                ForEach(options) { option in
-                    Button {
-                        selection.wrappedValue = option
-                    } label: {
-                        if selection.wrappedValue.id == option.id {
-                            Label(option.rawValue, systemImage: "checkmark")
-                        } else {
-                            Text(option.rawValue)
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    var transaction = Transaction()
+                    transaction.animation = nil
+
+                    withTransaction(transaction) {
+                        expandedFilter =
+                            expandedFilter == field ? nil : field
+                    }
+                } label: {
+                    HStack(spacing: 14) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(title)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(CozyTheme.textPrimary)
+
+                            Text(selection.wrappedValue.rawValue)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(CozyTheme.warmAccent)
+                        }
+
+                        Spacer(minLength: 12)
+
+                        Image(
+                            systemName: expandedFilter == field
+                                ? "chevron.up"
+                                : "chevron.down"
+                        )
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(
+                            CozyTheme.textSecondary.opacity(0.85)
+                        )
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 17)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if expandedFilter == field {
+                    VStack(spacing: 0) {
+                        ForEach(options) { option in
+                            Button {
+                                var transaction = Transaction()
+                                transaction.animation = nil
+
+                                withTransaction(transaction) {
+                                    selection.wrappedValue = option
+                                    expandedFilter = nil
+                                }
+                            } label: {
+                                HStack {
+                                    Text(option.rawValue)
+                                        .font(
+                                            .system(
+                                                size: 13,
+                                                weight: .medium
+                                            )
+                                        )
+                                        .foregroundStyle(
+                                            selection.wrappedValue.id == option.id
+                                                ? CozyTheme.warmAccent
+                                                : CozyTheme.textPrimary
+                                        )
+
+                                    Spacer()
+
+                                    if selection.wrappedValue.id == option.id {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(CozyTheme.warmAccent)
+                                    }
+                                }
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 12)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                }
-            } label: {
-                HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(title)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(CozyTheme.textPrimary)
-
-                        Text(selection.wrappedValue.rawValue)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(CozyTheme.warmAccent)
+                    .padding(7)
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        RoundedRectangle(cornerRadius: 13)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.36, green: 0.25, blue: 0.19),
+                                        Color(red: 0.29, green: 0.20, blue: 0.16)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
                     }
-
-                    Spacer(minLength: 12)
-
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(CozyTheme.textSecondary.opacity(0.8))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 13)
+                            .strokeBorder(
+                                Color.white.opacity(0.10),
+                                lineWidth: 0.7
+                            )
+                    }
+                    .shadow(
+                        color: .black.opacity(0.22),
+                        radius: 12,
+                        y: 5
+                    )
+                    .padding(.bottom, 9)
                 }
-                .padding(.vertical, 17)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .zIndex(expandedFilter == field ? 2 : 0)
         }
     }
 }

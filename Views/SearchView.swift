@@ -115,6 +115,7 @@ struct SearchView: View {
         .background(CozyTheme.background)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .all)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .preferredColorScheme(.dark)
         .background {
             GeometryReader { geometry in
@@ -386,36 +387,6 @@ struct SearchView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 190)
-        .background {
-            RadialGradient(
-                stops: [
-                    .init(
-                        color: Color(
-                            red: 0.48,
-                            green: 0.29,
-                            blue: 0.18
-                        ).opacity(0.36),
-                        location: 0
-                    ),
-                    .init(
-                        color: Color(
-                            red: 0.35,
-                            green: 0.22,
-                            blue: 0.15
-                        ).opacity(0.23),
-                        location: 0.42
-                    ),
-                    .init(
-                        color: .clear,
-                        location: 1
-                    )
-                ],
-                center: .center,
-                startRadius: 5,
-                endRadius: 175
-            )
-            .allowsHitTesting(false)
-        }
     }
 
     private func startSuggestionRotation() {

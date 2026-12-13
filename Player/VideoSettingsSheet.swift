@@ -7,8 +7,14 @@ import MediaPlayer
 import AVKit
 
 struct VideoSettingsSheet: View {
+    
     @ObservedObject var store: DrowseStore
+    
     @Environment(\.dismiss) private var dismiss
+    
+    @AppStorage("Drowse.AdaptiveVideoLightEnabled")
+    
+    private var adaptiveVideoLightEnabled = false
 
     private let timerOptions = [15, 30, 45, 60, 90, 120]
 
@@ -18,6 +24,7 @@ struct VideoSettingsSheet: View {
                 VStack(alignment: .leading, spacing: 25) {
                     timerSection
                     feedDurationSection
+                    ambientLightSection
                     volumeSection
                     fadeSection
                 }
@@ -36,6 +43,31 @@ struct VideoSettingsSheet: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+    
+    // MARK: - Ambient Video Light
+    private var ambientLightSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Ambient video light", systemImage: "sun.max")
+                .font(.headline)
+                .foregroundStyle(CozyTheme.textPrimary)
+
+            Toggle(
+                "Soft white edge light",
+                isOn: $adaptiveVideoLightEnabled
+            )
+            .tint(CozyTheme.warmAccent)
+            .foregroundStyle(CozyTheme.textPrimary)
+
+            Text(
+                "Adds a subtle white glow above and below the video while it plays."
+            )
+            .font(.caption)
+            .foregroundStyle(CozyTheme.textSecondary)
+        }
+        .padding(16)
+        .background(CozyTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 17))
     }
 
     // MARK: - Sleep timer

@@ -13,6 +13,9 @@ struct VideoPlayerSheet: View {
     @State private var showingReportAlert = false
     @State private var isDescriptionExpanded = false
     
+    @AppStorage("Drowse.AdaptiveVideoLightEnabled")
+    
+    private var adaptiveVideoLightEnabled = false
     private var descriptionText: String {
         video.description.isEmpty
             ? "No description available."
@@ -22,16 +25,19 @@ struct VideoPlayerSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 19) {
+                VStack(alignment: .leading, spacing: 0) {
                     playerSection
 
                     playerDetailsPanel
 
                     channelSection
-                    
+                        .padding(.top, 19)
+
                     descriptionSection
-                    
+                        .padding(.top, 19)
+
                     NotesView(video: video)
+                        .padding(.top, 19)
                 }
                 .padding(.bottom, 35)
             }
@@ -164,23 +170,47 @@ struct VideoPlayerSheet: View {
             videoInformation
 
             Rectangle()
-                .fill(Color.white.opacity(0.055))
+                .fill(Color.white.opacity(0.075))
                 .frame(height: 1)
                 .padding(.horizontal, 18)
 
             actionButtons
         }
-        .padding(.vertical, 18)
+        .padding(.top, 19)
+        .padding(.bottom, 22)
         .background {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.19, green: 0.135, blue: 0.105),
-                    Color(red: 0.16, green: 0.115, blue: 0.09),
-                    Color(red: 0.145, green: 0.105, blue: 0.085)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.30, green: 0.19, blue: 0.145),
+                        Color(red: 0.25, green: 0.16, blue: 0.13),
+                        Color(red: 0.19, green: 0.125, blue: 0.105)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+
+                RadialGradient(
+                    colors: [
+                        CozyTheme.warmAccent.opacity(0.20),
+                        .clear
+                    ],
+                    center: .topTrailing,
+                    startRadius: 5,
+                    endRadius: 330
+                )
+
+                RadialGradient(
+                    colors: [
+                        Color(red: 0.48, green: 0.25, blue: 0.19)
+                            .opacity(0.15),
+                        .clear
+                    ],
+                    center: .bottomLeading,
+                    startRadius: 5,
+                    endRadius: 280
+                )
+            }
         }
     }
     
