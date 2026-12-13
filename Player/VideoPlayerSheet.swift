@@ -45,7 +45,7 @@ struct VideoPlayerSheet: View {
     
     @State private var showingReportAlert = false
     @State private var isDescriptionExpanded = false
-    
+
     private var descriptionText: String {
         video.description.isEmpty
             ? "No description available."
@@ -304,7 +304,6 @@ struct VideoPlayerSheet: View {
                         selected: store.sleepMinutesRemaining > 0
                     )
                 }
-            }
 
                 // Immerse
                 Button {
@@ -323,6 +322,21 @@ struct VideoPlayerSheet: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
         }
+        .scrollIndicators(.hidden)
+        .mask {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.06),
+                    .init(color: .black, location: 0.94),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        }
+    }
+
         .scrollIndicators(.hidden)
         .mask {
             LinearGradient(
