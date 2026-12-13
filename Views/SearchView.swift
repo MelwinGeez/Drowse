@@ -85,22 +85,27 @@ struct SearchView: View {
             )
             .allowsHitTesting(false)
 
-            // Keep the existing VStack below this.
-
             VStack(spacing: 0) {
                 navigationHeader
                     .padding(.top, 58)
 
                 searchBar
                     .padding(.top, 18)
-                
+
+                if !liveSuggestions.isEmpty {
                     autocompleteSuggestions
-                
                         .padding(.top, 22)
                         .frame(maxHeight: .infinity, alignment: .top)
-                } else {
+
+                } else if !searchText.trimmingCharacters(
+                    in: .whitespacesAndNewlines
+                ).isEmpty {
                     typingPreview
                         .padding(.top, 35)
+                        .frame(maxHeight: .infinity)
+
+                } else {
+                    Color.clear
                         .frame(maxHeight: .infinity)
                 }
             }

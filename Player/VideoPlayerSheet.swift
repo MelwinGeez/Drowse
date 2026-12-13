@@ -153,24 +153,9 @@ struct VideoPlayerSheet: View {
                     .foregroundStyle(CozyTheme.warmAccent)
 
                 Spacer()
-
-                Button {
-                    showingSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(CozyTheme.textPrimary)
-                        .frame(width: 40, height: 40)
-                        .background(CozyTheme.surface)
-                        .clipShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sleep settings")
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 5)
-            .background {
-            }
 
             // Keep the video at a natural 16:9 ratio.
             YouTubePlayer(
@@ -319,14 +304,7 @@ struct VideoPlayerSheet: View {
                         selected: store.sleepMinutesRemaining > 0
                     )
                 }
-
-                primaryAction: {
-                    actionLabel(
-                        symbol: "hourglass",
-                        title: "Feed length",
-                        selected: false
-                    )
-                }
+            }
 
                 // Immerse
                 Button {

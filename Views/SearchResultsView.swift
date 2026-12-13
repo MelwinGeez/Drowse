@@ -15,6 +15,7 @@ struct SearchResultsView: View {
     @State private var selectedDuration: ResultDurationFilter = .any
     @State private var selectedUploadDate: ResultDateFilter = .any
     @State private var selectedSort: ResultSortFilter = .relevance
+    @State private var selectedFeedLength: ResultFeedLengthFilter = .thirtyMinutes
     
     var body: some View {
         ZStack {
@@ -35,15 +36,24 @@ struct SearchResultsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            selectedFeedLength = .from(
+                seconds: store.maximumFeedDurationSeconds
+            )
+        }
         .sheet(isPresented: $showingFilters) {
             SearchFiltersSheet(
                 duration: selectedDuration,
                 uploadDate: selectedUploadDate,
                 sort: selectedSort,
-                onApply: { duration, uploadDate, sort in
+                feedLength: selectedFeedLength,
+                onApply: { duration, uploadDate, sort, feedLength in
                     selectedDuration = duration
                     selectedUploadDate = uploadDate
                     selectedSort = sort
+                    selectedFeedLength = feedLength
+
+                    store.maximumFeedDurationSeconds = feedLength.seconds
                 }
             )
             .presentationDetents([.large])
@@ -530,12 +540,6 @@ struct SearchResultsView: View {
         var id: String { rawValue }
     }
     
-    private enum FilterField: Hashable {
-        case duration
-        case uploadDate
-        case sort
-    }
-    
     private enum ResultFeedLengthFilter: String, CaseIterable, Identifiable {
         case fifteenMinutes = "15 minutes"
         case thirtyMinutes = "30 minutes"
@@ -578,7 +582,7 @@ struct SearchResultsView: View {
     private struct SearchFiltersSheet: View {
         @Environment(\.dismiss) private var dismiss
 
-        @State private var feedLength
+        @State private var feedLength: ResultFeedLengthFilter
         @State private var duration: ResultDurationFilter
         @State private var uploadDate: ResultDateFilter
         @State private var sort: ResultSortFilter
@@ -588,27 +592,32 @@ struct SearchResultsView: View {
             case duration
             case uploadDate
             case sort
+            case feedLength
         }
 
         let onApply: (
             ResultDurationFilter,
             ResultDateFilter,
-            ResultSortFilter
+            ResultSortFilter,
+            ResultFeedLengthFilter
         ) -> Void
 
         init(
             duration: ResultDurationFilter,
             uploadDate: ResultDateFilter,
             sort: ResultSortFilter,
+            feedLength: ResultFeedLengthFilter,
             onApply: @escaping (
                 ResultDurationFilter,
                 ResultDateFilter,
-                ResultSortFilter
+                ResultSortFilter,
+                ResultFeedLengthFilter
             ) -> Void
         ) {
             _duration = State(initialValue: duration)
             _uploadDate = State(initialValue: uploadDate)
             _sort = State(initialValue: sort)
+            _feedLength = State(initialValue: feedLength)
             self.onApply = onApply
         }
 
@@ -707,7 +716,8 @@ struct SearchResultsView: View {
                 Spacer()
 
                 Button {
-                    onApply(duration, uploadDate, sort)
+                    onApply(duration, uploadDate, sort, feedLength)
+                    feedLength = .thirtyMinutes
                     dismiss()
                 } label: {
                     Text("Apply")
