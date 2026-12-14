@@ -98,7 +98,8 @@ final class DrowseStore: ObservableObject {
     // MARK: - Internal services
 
     private let youtubeService = YouTubeService()
-
+    private var discoverySeenIDs: [String: Set<String>] =
+    DrowseDiscoveryPersistence.load()
     private var categoryCache: [SleepCategory: [SleepVideo]] = [:]
     private var nextPageTokens: [SleepCategory: String] = [:]
     private var queryVariantIndices: [SleepCategory: Int] = [:]
@@ -163,6 +164,10 @@ final class DrowseStore: ObservableObject {
         homeVideos = personalizeForYou(cachedForYouVideos)
         playlists = DrowsePlaylistPersistence.loadPlaylists()
         customCategories = DrowseCustomCategoryPersistence.load()
+        markDiscoveryVideosAsSeen(
+            homeVideos,
+            for: discoveryKey(for: .forYou)
+        )
 
         // Preserve any videos saved before Watch Later existed.
         hasWatchLaterPlaylist =
@@ -245,6 +250,11 @@ final class DrowseStore: ObservableObject {
             category: category
         )
         feedStatusNote = nil
+        
+        markDiscoveryVideosAsSeen(
+            homeVideos,
+            for: discoveryKey(for: category)
+        )
 
         saveState()
 
@@ -475,10 +485,13 @@ final class DrowseStore: ObservableObject {
                 existingVideos.map(\.youtubeID)
             )
 
-            var seenIDs = existingIDs
+            let feedKey = discoveryKey(for: category)
 
-            let freshVideos = videos.filter { video in
-                seenIDs.insert(video.youtubeID).inserted
+            let freshVideos = unseenDiscoveryVideos(
+                videos,
+                for: feedKey
+            ).filter {
+                !existingIDs.contains($0.youtubeID)
             }
 
             // Move the previous top videos further down the feed.
@@ -510,6 +523,10 @@ final class DrowseStore: ObservableObject {
             lastRefreshDates[category] = Date()
 
             homeVideos = mergedVideos
+            markDiscoveryVideosAsSeen(
+                mergedVideos,
+                for: feedKey
+            )
             isLoadingFeed = false
 
             if freshVideos.isEmpty && !existingVideos.isEmpty {
@@ -585,6 +602,10 @@ final class DrowseStore: ObservableObject {
             homeVideos = balanceVideoDurations(
                 cachedVideos,
                 category: .forYou
+            )
+            markDiscoveryVideosAsSeen(
+                homeVideos,
+                for: discoveryKey(for: id)
             )
         }
 
@@ -698,9 +719,19 @@ final class DrowseStore: ObservableObject {
                 homeVideos.map(\.youtubeID)
             )
 
-            let uniqueVideos = newVideos.filter {
+            let feedKey = discoveryKey(for: category)
+
+            let uniqueVideos = unseenDiscoveryVideos(
+                newVideos,
+                for: feedKey
+            ).filter {
                 !existingIDs.contains($0.youtubeID)
             }
+            
+            markDiscoveryVideosAsSeen(
+                uniqueVideos,
+                for: feedKey
+            )
 
             homeVideos.append(contentsOf: uniqueVideos)
             categoryCache[category] = homeVideos
@@ -765,6 +796,11 @@ final class DrowseStore: ObservableObject {
             let uniqueVideos = newVideos.filter {
                 !existingIDs.contains($0.youtubeID)
             }
+            
+            markDiscoveryVideosAsSeen(
+                uniqueVideos,
+                for: discoveryKey(for: id)
+            )
 
             homeVideos.append(contentsOf: uniqueVideos)
 
@@ -1694,4 +1730,53 @@ final class DrowseStore: ObservableObject {
 
         saveState()
     }
+}
+
+// MARK: - Persistent discovery history
+
+func unseenDiscoveryVideos(
+    _ videos: [SleepVideo],
+    for key: String
+) -> [SleepVideo] {
+    let seenIDs = discoverySeenIDs[key, default: []]
+
+    return videos.filter {
+        !seenIDs.contains($0.youtubeID)
+    }
+}
+
+func markDiscoveryVideosAsSeen(
+    _ videos: [SleepVideo],
+    for key: String
+) {
+    guard !videos.isEmpty else { return }
+
+    var seenIDs = discoverySeenIDs[key, default: []]
+
+    for video in videos {
+        seenIDs.insert(video.youtubeID)
+    }
+
+    discoverySeenIDs[key] = seenIDs
+    DrowseDiscoveryPersistence.save(discoverySeenIDs)
+}
+
+func discoveryKey(for category: SleepCategory) -> String {
+    "category:\(category.rawValue)"
+}
+
+func discoveryKey(for customCategoryID: UUID) -> String {
+    "custom:\(customCategoryID.uuidString)"
+}
+
+func discoveryKey(forSearch query: String) -> String {
+    let normalizedQuery = query
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+        .folding(
+            options: [.caseInsensitive, .diacriticInsensitive],
+            locale: .current
+        )
+        .lowercased()
+
+    return "search:\(normalizedQuery)"
 }

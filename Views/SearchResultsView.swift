@@ -5,16 +5,24 @@ import SwiftUI
 
 struct SearchResultsView: View {
     @ObservedObject var store: DrowseStore
-    
+
     let query: String
     let results: [SleepVideo]
+    let nextPageToken: String?
     let onBack: () -> Void
     let onSelectTab: (AppTab) -> Void
-    
+
     @State private var showingFilters = false
     @State private var selectedDuration: ResultDurationFilter = .any
     @State private var selectedUploadDate: ResultDateFilter = .any
     @State private var selectedSort: ResultSortFilter = .relevance
+
+    @State private var loadedResults: [SleepVideo] = []
+    @State private var currentPageToken: String?
+    @State private var isLoadingMoreResults = false
+    @State private var hasInitializedResults = false
+
+    private let youtubeService = YouTubeService()
     
     var body: some View {
         ZStack {
@@ -39,8 +47,8 @@ struct SearchResultsView: View {
             SearchFiltersSheet(
                 duration: selectedDuration,
                 uploadDate: selectedUploadDate,
-                sort: selectedSort, feedLength: <#SearchResultsView.ResultFeedLengthFilter#>,
-                onApply: { duration, uploadDate, sort,<#arg#>  in
+                sort: selectedSort,
+                onApply: { duration, uploadDate, sort in
                     selectedDuration = duration
                     selectedUploadDate = uploadDate
                     selectedSort = sort
@@ -49,6 +57,40 @@ struct SearchResultsView: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .preferredColorScheme(.dark)
+        }
+        .onAppear {
+            guard !hasInitializedResults else { return }
+
+            hasInitializedResults = true
+            currentPageToken = nextPageToken
+
+            let key = store.discoveryKey(forSearch: query)
+
+            loadedResults = store.unseenDiscoveryVideos(
+                results,
+                for: key
+            )
+
+            store.markDiscoveryVideosAsSeen(
+                loadedResults,
+                for: key
+            )
+
+            if filteredResults.count < 6 {
+                Task {
+                    await loadUntilEnoughResults()
+                }
+            }
+        }
+        .onChange(of: selectedDuration) { _, _ in
+            Task {
+                await loadUntilEnoughResults()
+            }
+        }
+        .onChange(of: selectedUploadDate) { _, _ in
+            Task {
+                await loadUntilEnoughResults()
+            }
         }
     }
     
@@ -80,7 +122,7 @@ struct SearchResultsView: View {
     }
     
     private var filteredResults: [SleepVideo] {
-        var filtered = results.filter { video in
+        var filtered = loadedResults.filter { video in
             let matchesDuration: Bool
             
             switch selectedDuration {
@@ -225,6 +267,9 @@ struct SearchResultsView: View {
                         store: store
                     )
                 }
+                .refreshable {
+                    await refreshSearchResults()
+                }
             }
             .padding(.horizontal, 18)
             .padding(.top, 5)
@@ -244,11 +289,21 @@ struct SearchResultsView: View {
                 .foregroundStyle(CozyTheme.warmAccent)
             
             Text(
-                results.isEmpty
+                loadedResults.isEmpty
                 ? "Try searching for something else."
                 : "Try changing or clearing your filters."
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        if isLoadingMoreResults {
+            ProgressView()
+                .tint(CozyTheme.warmAccent)
+                .padding(.vertical, 20)
+        } else if currentPageToken == nil {
+            Text("You've reached the end of these results.")
+                .font(.system(size: 11))
+                .foregroundStyle(CozyTheme.textSecondary.opacity(0.65))
+                .padding(.vertical, 20)
         }
     }
     
@@ -529,68 +584,42 @@ struct SearchResultsView: View {
         
         var id: String { rawValue }
     }
+
     
-    private enum ResultFeedLengthFilter: String, CaseIterable, Identifiable {
-        case fifteenMinutes = "15 minutes"
-        case thirtyMinutes = "30 minutes"
-        case fortyFiveMinutes = "45 minutes"
-        case oneHour = "1 hour"
-        case twoHours = "2 hours"
-        case fourHours = "4 hours"
-        case eightHours = "8 hours"
-        case unlimited = "Unlimited"
+    @Environment(\.dismiss) private var dismiss
 
-        var id: String { rawValue }
+    @State private var duration: ResultDurationFilter
+    @State private var uploadDate: ResultDateFilter
+    @State private var sort: ResultSortFilter
+    @State private var expandedFilter: FilterField? = nil
 
-        var seconds: Int {
-            switch self {
-            case .fifteenMinutes: return 15 * 60
-            case .thirtyMinutes: return 30 * 60
-            case .fortyFiveMinutes: return 45 * 60
-            case .oneHour: return 60 * 60
-            case .twoHours: return 2 * 60 * 60
-            case .fourHours: return 4 * 60 * 60
-            case .eightHours: return 8 * 60 * 60
-            case .unlimited: return 0
-            }
-        }
-
-        static func from(seconds: Int) -> Self {
-            switch seconds {
-            case 15 * 60: return .fifteenMinutes
-            case 45 * 60: return .fortyFiveMinutes
-            case 60 * 60: return .oneHour
-            case 2 * 60 * 60: return .twoHours
-            case 4 * 60 * 60: return .fourHours
-            case 8 * 60 * 60: return .eightHours
-            case 0: return .unlimited
-            default: return .thirtyMinutes
-            }
-        }
+    private enum FilterField: Hashable {
+        case duration
+        case uploadDate
+        case sort
     }
-    
-    private struct SearchFiltersSheet: View {
-        @Environment(\.dismiss) private var dismiss
 
-        @State private var feedLength: ResultFeedLengthFilter
-        @State private var duration: ResultDurationFilter
-        @State private var uploadDate: ResultDateFilter
-        @State private var sort: ResultSortFilter
-        @State private var expandedFilter: FilterField? = nil
+    let onApply: (
+        ResultDurationFilter,
+        ResultDateFilter,
+        ResultSortFilter
+    ) -> Void
 
-        private enum FilterField: Hashable {
-            case duration
-            case uploadDate
-            case sort
-            case feedLength
-        }
-
-        let onApply: (
+    init(
+        duration: ResultDurationFilter,
+        uploadDate: ResultDateFilter,
+        sort: ResultSortFilter,
+        onApply: @escaping (
             ResultDurationFilter,
             ResultDateFilter,
-            ResultSortFilter,
-            ResultFeedLengthFilter
+            ResultSortFilter
         ) -> Void
+    ) {
+        _duration = State(initialValue: duration)
+        _uploadDate = State(initialValue: uploadDate)
+        _sort = State(initialValue: sort)
+        self.onApply = onApply
+    }
 
         init(
             duration: ResultDurationFilter,
@@ -629,12 +658,6 @@ struct SearchResultsView: View {
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            filterRow(
-                                title: "Duration",
-                                selection: $duration,
-                                options: ResultDurationFilter.allCases,
-                                field: .duration
-                            )
 
                             filterDivider
 
@@ -706,7 +729,7 @@ struct SearchResultsView: View {
                 Spacer()
 
                 Button {
-                    onApply(duration, uploadDate, sort, <#SearchResultsView.ResultFeedLengthFilter#>)
+                    onApply(duration, uploadDate, sort)
                     dismiss()
                 } label: {
                     Text("Apply")
@@ -738,6 +761,171 @@ struct SearchResultsView: View {
                 .frame(height: 1)
                 .padding(.vertical, 3)
         }
+    
+    // MARK: - Search pagination
+
+    @MainActor
+    private func loadMoreResults() async {
+        guard
+            !isLoadingMoreResults,
+            let pageToken = currentPageToken
+        else {
+            return
+        }
+
+        isLoadingMoreResults = true
+        defer {
+            isLoadingMoreResults = false
+        }
+
+        do {
+            let response = try await youtubeService.searchVideos(
+                query: query,
+                pageToken: pageToken,
+                maxResults: 50
+            )
+
+            let newVideos = await makeSearchVideos(
+                from: response.items
+            )
+
+            let key = store.discoveryKey(forSearch: query)
+
+            let existingIDs = Set(
+                loadedResults.map(\.youtubeID)
+            )
+
+            let unseenVideos = store.unseenDiscoveryVideos(
+                newVideos,
+                for: key
+            ).filter {
+                !existingIDs.contains($0.youtubeID)
+            }
+
+            loadedResults.append(contentsOf: unseenVideos)
+
+            store.markDiscoveryVideosAsSeen(
+                unseenVideos,
+                for: key
+            )
+
+            currentPageToken = response.nextPageToken
+
+        } catch {
+            print("[Drowse Search Results] Pagination failed: \(error)")
+        }
+    }
+
+    @MainActor
+    private func loadUntilEnoughResults() async {
+        // Limit automatic page requests to protect YouTube API quota.
+        for _ in 0..<3 {
+            guard
+                filteredResults.count < 6,
+                currentPageToken != nil,
+                !isLoadingMoreResults
+            else {
+                break
+            }
+
+            await loadMoreResults()
+        }
+    }
+
+    @MainActor
+    private func refreshSearchResults() async {
+        let previousResults = loadedResults
+
+        loadedResults = []
+        currentPageToken = nil
+
+        do {
+            let response = try await youtubeService.searchVideos(
+                query: query,
+                maxResults: 50
+            )
+
+            let refreshedVideos = await makeSearchVideos(
+                from: response.items
+            )
+
+            let key = store.discoveryKey(forSearch: query)
+
+            let unseenVideos = store.unseenDiscoveryVideos(
+                refreshedVideos,
+                for: key
+            )
+
+            loadedResults = unseenVideos
+            currentPageToken = response.nextPageToken
+
+            store.markDiscoveryVideosAsSeen(
+                unseenVideos,
+                for: key
+            )
+
+            await loadUntilEnoughResults()
+
+            // Keep the page populated if YouTube has no unseen results left.
+            if loadedResults.isEmpty {
+                loadedResults = previousResults
+            }
+
+        } catch {
+            loadedResults = previousResults
+            print("[Drowse Search Results] Refresh failed: \(error)")
+        }
+    }
+
+    @MainActor
+    private func makeSearchVideos(
+        from items: [YouTubeSearchItem]
+    ) async -> [SleepVideo] {
+        let videoIDs = items.compactMap {
+            $0.id.videoId
+        }
+
+        let metadata = (
+            try? await youtubeService.fetchMetadata(
+                videoIDs: videoIDs
+            )
+        ) ?? [:]
+
+        return items.compactMap { item -> SleepVideo? in
+            guard
+                let videoID = item.id.videoId,
+                !videoID.isEmpty
+            else {
+                return nil
+            }
+
+            let thumbnail =
+                item.snippet.thumbnails.high
+                ?? item.snippet.thumbnails.medium
+                ?? item.snippet.thumbnails.defaultThumbnail
+
+            return SleepVideo(
+                id: videoID,
+                youtubeID: videoID,
+                channel: item.snippet.channelTitle,
+                category: .forYou,
+                subtitleText: item.snippet.description ?? "",
+                accentSymbol: "magnifyingglass",
+                customThumbnailURL: thumbnail.flatMap {
+                    URL(string: $0.url)
+                },
+                title: item.snippet.title,
+                description: metadata[videoID]?.description
+                    ?? item.snippet.description
+                    ?? "",
+                badgeText: "Search",
+                durationSeconds: metadata[videoID]?.durationSeconds,
+                publishedAt: metadata[videoID]?.publishedAt,
+                channelID: metadata[videoID]?.channelID,
+                channelThumbnailURL: metadata[videoID]?.channelThumbnailURL
+            )
+        }
+    }
 
         private func filterRow<Option: RawRepresentable & CaseIterable & Identifiable>(
             title: String,

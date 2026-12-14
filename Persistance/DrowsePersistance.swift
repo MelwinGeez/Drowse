@@ -221,3 +221,34 @@ enum DrowsePlaylistPersistence {
         UserDefaults.standard.set(created, forKey: watchLaterKey)
     }
 }
+
+enum DrowseDiscoveryPersistence {
+    private static let storageKey = "Drowse.DiscoverySeenVideoIDs"
+
+    static func load() -> [String: Set<String>] {
+        guard let data = UserDefaults.standard.data(
+            forKey: storageKey
+        ) else {
+            return [:]
+        }
+
+        do {
+            return try JSONDecoder().decode(
+                [String: Set<String>].self,
+                from: data
+            )
+        } catch {
+            print("Could not restore discovery history: \(error)")
+            return [:]
+        }
+    }
+
+    static func save(_ seenIDs: [String: Set<String>]) {
+        do {
+            let data = try JSONEncoder().encode(seenIDs)
+            UserDefaults.standard.set(data, forKey: storageKey)
+        } catch {
+            print("Could not save discovery history: \(error)")
+        }
+    }
+}

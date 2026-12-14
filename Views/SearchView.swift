@@ -10,7 +10,7 @@ struct SearchView: View {
     @Binding var searchText: String
     
     let onDismiss: () -> Void
-    let onSearchResults: ([SleepVideo], String) -> Void
+    let onSearchResults: ([SleepVideo], String, String?) -> Void
 
     @FocusState private var searchFocused: Bool
 
@@ -22,6 +22,7 @@ struct SearchView: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var suggestionTask: Task<Void, Never>?
     @State private var focusTask: Task<Void, Never>?
+    @State private var searchNextPageToken: String? = nil
 
     @State private var activeQuery = ""
     @State private var nextPageToken: String?
@@ -680,14 +681,37 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
 
             // Update the landing page state and navigate to the results feed.
-            await MainActor.run {
-                results = finalResults
-                isSearching = false
-                isResultsRevealed = true
+            onSearchResults: { results, query, nextPageToken in
+                searchQuery = query
+                searchResults = results
+                searchNextPageToken = nextPageToken
 
-                withAnimation(.easeOut(duration: 0.85)) {
-                    onSearchResults(finalResults, query)
+                withAnimation(.easeInOut(duration: 0.55)) {
+                    isSearchResultsPresented = true
                 }
+                SearchResultsView(
+                    store: store,
+                    query: searchQuery,
+                    results: searchResults,
+                    nextPageToken: searchNextPageToken,
+                    onBack: {
+                        withAnimation(.easeInOut(duration: 0.55)) {
+                            isSearchResultsPresented = false
+                            searchQuery = ""
+                            searchResults = []
+                            searchNextPageToken = nil
+                        }
+                    },
+                    onSelectTab: { tab in
+                        withAnimation(.easeInOut(duration: 0.32)) {
+                            isSearchResultsPresented = false
+                            isSearchPresented = false
+                            searchNextPageToken = nil
+                            store.selectedTab = tab
+                            store.collapsePlayer()
+                        }
+                    }
+                )
             }
 
         } catch {
@@ -696,7 +720,7 @@ struct SearchView: View {
             errorMessage = error.localizedDescription
             isSearching = false
         }
-    } // Closes performSearch(query:)
+    }
 
     @MainActor
     private func makeSearchVideos(
