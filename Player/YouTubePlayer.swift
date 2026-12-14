@@ -10,12 +10,18 @@ import Combine
 // MARK: - Persistent YouTube player controller
 
 @MainActor
-final class YouTubePlayerController: NSObject, ObservableObject, WKNavigationDelegate {
+final class YouTubePlayerController:
+    NSObject,
+    ObservableObject,
+    WKNavigationDelegate,
+    WKScriptMessageHandler {
+    
     let objectWillChange = ObservableObjectPublisher()
-
-
     let webView: WKWebView
+    
+    var onVideoEnded: (() -> Void)?
 
+    private var playbackMessageHandler: WeakScriptMessageHandler?
     private var loadedVideoID: String?
     private var pageLoaded = false
     private var desiredPlaying = true
@@ -29,6 +35,12 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKNavigationDel
 
     override init() {
         let configuration = WKWebViewConfiguration()
+        let messageHandler = WeakScriptMessageHandler()
+
+        configuration.userContentController.add(
+            messageHandler,
+            name: "drowsePlayback"
+        )
 
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -45,6 +57,21 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKNavigationDel
         webView.backgroundColor = .black
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.backgroundColor = .black
+    }
+    
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        guard
+            message.name == "drowsePlayback",
+            let event = message.body as? String,
+            event == "ended"
+        else {
+            return
+        }
+
+        onVideoEnded?()
     }
 
     // Loads a new video only when its ID changes.
@@ -168,13 +195,21 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKNavigationDel
                     origin: '\(appOrigin)'
                 },
 
-                events: {
-                    onReady: function(event) {
-                        if (window.drowseDesiredPlaying) {
-                            event.target.playVideo();
-                        }
-                    }
+        events: {
+            onReady: function(event) {
+                if (window.drowseDesiredPlaying) {
+                    event.target.playVideo();
                 }
+            },
+
+            onStateChange: function(event) {
+                if (event.data === YT.PlayerState.ENDED) {
+                    window.webkit.messageHandlers.drowsePlayback.postMessage(
+                        'ended'
+                    );
+                }
+            }
+        }
             });
         }
 
@@ -195,6 +230,23 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKNavigationDel
         </body>
         </html>
         """
+    }
+}
+
+private final class WeakScriptMessageHandler:
+    NSObject,
+    WKScriptMessageHandler {
+
+    weak var delegate: WKScriptMessageHandler?
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        delegate?.userContentController(
+            userContentController,
+            didReceive: message
+        )
     }
 }
 

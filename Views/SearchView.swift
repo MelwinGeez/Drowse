@@ -112,6 +112,25 @@ struct SearchView: View {
             .padding(.horizontal, 22)
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            
+            if searchText.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            ).isEmpty && liveSuggestions.isEmpty && !hasSubmittedSearch {
+                GeometryReader { geometry in
+                    idleSuggestions
+                        .frame(
+                            width: min(geometry.size.width - 44, 340),
+                            height: 190
+                        )
+                        .position(
+                            x: geometry.size.width / 2,
+                            y: geometry.size.height * 0.56
+                        )
+                }
+                .ignoresSafeArea(.keyboard, edges: .all)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
         }
         .background(CozyTheme.background)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -348,48 +367,43 @@ struct SearchView: View {
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            .white.opacity(0.80),
-                            Color(
-                                red: 0.75,
-                                green: 0.78,
-                                blue: 1.0
-                            ).opacity(0.40),
-                            .white.opacity(0.13),
-                            .white.opacity(0.55)
+                            CozyTheme.warmAccent.opacity(0.78),
+                            CozyTheme.warmAccent.opacity(0.34),
+                            Color.white.opacity(0.13),
+                            CozyTheme.warmAccent.opacity(0.48)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1.1
+                    lineWidth: 1
                 )
         }
         .shadow(
-            color: Color(
-                red: 0.57,
-                green: 0.48,
-                blue: 0.95
-            ).opacity(0.13),
-            radius: 25,
-            y: 0
+            color: CozyTheme.warmAccent.opacity(0.19),
+            radius: 28,
+            y: 2
         )
     }
 
     // MARK: - Idle suggestions
 
     private var idleSuggestions: some View {
-        VStack(spacing: 13) {
+        VStack {
+            Spacer(minLength: 0)
+
             Text(suggestions[suggestionIndex])
                 .font(.system(size: 19, weight: .regular))
-                .foregroundStyle(CozyTheme.textPrimary.opacity(0.96))
+                .foregroundStyle(CozyTheme.textPrimary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .frame(maxWidth: 310)
-                .frame(height: 58)
+                .frame(height: 64)
                 .opacity(suggestionVisible ? 1 : 0)
                 .blur(radius: suggestionVisible ? 0 : 18)
+
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 190)
     }
 
     private func startSuggestionRotation() {

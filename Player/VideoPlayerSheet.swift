@@ -45,6 +45,7 @@ struct VideoPlayerSheet: View {
     
     @State private var showingReportAlert = false
     @State private var isDescriptionExpanded = false
+    @State private var showingQueue = false
 
     private var descriptionText: String {
         video.description.isEmpty
@@ -119,11 +120,18 @@ struct VideoPlayerSheet: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showingQueue) {
+            QueueManagementSheet(store: store)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
+        }
         .alert("Report video", isPresented: $showingReportAlert) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Video reporting is not connected yet. You can report content directly through YouTube.")
         }
+        
     }
     
     // MARK: - Player
@@ -280,6 +288,15 @@ struct VideoPlayerSheet: View {
                     }
                     .buttonStyle(.plain)
                 }
+                
+                // Queue
+                actionButton(
+                    symbol: "text.line.3",
+                    title: "Queue",
+                    selected: !store.queueVideos.isEmpty
+                ) {
+                    showingQueue = true
+                }
 
                 // Sleep timer
                 Menu {
@@ -322,21 +339,6 @@ struct VideoPlayerSheet: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
         }
-        .scrollIndicators(.hidden)
-        .mask {
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .black, location: 0.06),
-                    .init(color: .black, location: 0.94),
-                    .init(color: .clear, location: 1)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
-    }
-
         .scrollIndicators(.hidden)
         .mask {
             LinearGradient(
@@ -532,5 +534,112 @@ struct VideoPlayerSheet: View {
         .background(CozyTheme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 15))
         .padding(.horizontal, 18)
+    }
+}
+
+private struct QueueManagementSheet: View {
+    @ObservedObject var store: DrowseStore
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let current = store.activeVideo {
+                    Section("Now Playing") {
+                        HStack(spacing: 12) {
+                            AsyncImage(url: current.thumbnailURL) { image in
+                                image
+                                    .resizable()
+                                    .scaledToFill()
+                            } placeholder: {
+                                RoundedRectangle(cornerRadius: 7)
+                                    .fill(CozyTheme.elevatedSurface)
+                            }
+                            .frame(width: 82, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(current.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(CozyTheme.textPrimary)
+                                    .lineLimit(2)
+
+                                Text("Currently playing")
+                                    .font(.caption)
+                                    .foregroundStyle(CozyTheme.warmAccent)
+                            }
+                        }
+                    }
+                }
+
+                Section("Up Next") {
+                    if store.queueVideos.isEmpty {
+                        Text("Your queue is empty.")
+                            .foregroundStyle(CozyTheme.textSecondary)
+                    } else {
+                        ForEach(store.queueVideos) { video in
+                            HStack(spacing: 12) {
+                                AsyncImage(url: video.thumbnailURL) { image in
+                                    image
+                                        .resizable()
+                                        .scaledToFill()
+                                } placeholder: {
+                                    RoundedRectangle(cornerRadius: 7)
+                                        .fill(CozyTheme.elevatedSurface)
+                                }
+                                .frame(width: 82, height: 48)
+                                .clipShape(RoundedRectangle(cornerRadius: 7))
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(video.title)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(CozyTheme.textPrimary)
+                                        .lineLimit(2)
+
+                                    Text(video.channel)
+                                        .font(.caption)
+                                        .foregroundStyle(CozyTheme.textSecondary)
+                                        .lineLimit(1)
+                                }
+
+                                Spacer()
+
+                                Button {
+                                    if let index = store.queueVideos.firstIndex(
+                                        where: { $0.youtubeID == video.youtubeID }
+                                    ) {
+                                        store.removeQueueItem(
+                                            at: IndexSet(integer: index)
+                                        )
+                                    }
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .foregroundStyle(CozyTheme.textSecondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .listRowBackground(CozyTheme.surface)
+                        }
+                        .onMove(perform: store.moveQueueItems)
+                        .onDelete(perform: store.removeQueueItem)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(CozyTheme.background)
+            .navigationTitle("Playback Queue")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
+                }
+
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Clear") {
+                        store.clearQueue()
+                    }
+                    .disabled(store.queueVideos.isEmpty)
+                }
+            }
+        }
     }
 }

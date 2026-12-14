@@ -40,6 +40,7 @@ final class DrowseStore: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var isPlayerExpanded = false
     @Published private(set) var isMiniPlayerVisible = false
+    @Published private(set) var queueVideos: [SleepVideo] = []
 
     let youtubePlayerController = YouTubePlayerController()
 
@@ -116,6 +117,9 @@ final class DrowseStore: ObservableObject {
 
     init() {
         restoreSavedState()
+        youtubePlayerController.onVideoEnded = { [weak self] in
+            self?.advanceQueue()
+        }
 
         // Allow iOS to use its normal Auto-Lock behaviour.
         UIApplication.shared.isIdleTimerDisabled = false
@@ -1216,6 +1220,74 @@ final class DrowseStore: ObservableObject {
         isPlayerExpanded = false
         isMiniPlayerVisible = false
         activeVideo = nil
+    }
+    
+    // MARK: - Playback queue
+
+    private func saveQueue() {
+        DrowseQueuePersistence.save(queueVideos)
+    }
+
+    func addToQueue(_ video: SleepVideo) {
+        guard video.youtubeID != activeVideo?.youtubeID else {
+            return
+        }
+
+        guard !queueVideos.contains(
+            where: { $0.youtubeID == video.youtubeID }
+        ) else {
+            return
+        }
+
+        queueVideos.append(video)
+        saveQueue()
+    }
+
+    func playNext(_ video: SleepVideo) {
+        guard video.youtubeID != activeVideo?.youtubeID else {
+            return
+        }
+
+        queueVideos.removeAll {
+            $0.youtubeID == video.youtubeID
+        }
+
+        queueVideos.insert(video, at: 0)
+        saveQueue()
+    }
+
+    func removeQueueItem(at offsets: IndexSet) {
+        queueVideos.remove(atOffsets: offsets)
+        saveQueue()
+    }
+
+    func moveQueueItems(
+        fromOffsets: IndexSet,
+        toOffset: Int
+    ) {
+        queueVideos.move(
+            fromOffsets: fromOffsets,
+            toOffset: toOffset
+        )
+
+        saveQueue()
+    }
+
+    func clearQueue() {
+        queueVideos.removeAll()
+        saveQueue()
+    }
+
+    func advanceQueue() {
+        guard !queueVideos.isEmpty else {
+            setPlaying(false)
+            return
+        }
+
+        let nextVideo = queueVideos.removeFirst()
+        saveQueue()
+
+        openVideo(nextVideo)
     }
 
     func setPlaying(_ playing: Bool) {

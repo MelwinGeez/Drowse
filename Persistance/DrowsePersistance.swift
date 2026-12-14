@@ -55,6 +55,37 @@ enum DrowsePersistence {
     }
 }
 
+enum DrowseQueuePersistence {
+    private static let storageKey = "Drowse.PlaybackQueue"
+
+    static func load() -> [SleepVideo] {
+        guard let data = UserDefaults.standard.data(
+            forKey: storageKey
+        ) else {
+            return []
+        }
+
+        do {
+            return try JSONDecoder().decode(
+                [SleepVideo].self,
+                from: data
+            )
+        } catch {
+            print("Could not restore playback queue: \(error)")
+            return []
+        }
+    }
+
+    static func save(_ videos: [SleepVideo]) {
+        do {
+            let data = try JSONEncoder().encode(videos)
+            UserDefaults.standard.set(data, forKey: storageKey)
+        } catch {
+            print("Could not save playback queue: \(error)")
+        }
+    }
+}
+
 enum DrowseCustomCategoryPersistence {
     private static let storageKey = "Drowse.CustomCategories"
 

@@ -630,18 +630,17 @@ struct HomeFeedView: View {
                     
                     Menu {
                         Button {
-                            store.toggleWatchLater(video)
+                            store.playNext(video)
                         } label: {
-                            Label(
-                                store.isInWatchLater(video)
-                                ? "Remove from Watch Later"
-                                : "Watch Later",
-                                systemImage: store.isInWatchLater(video)
-                                ? "clock.badge.xmark"
-                                : "clock"
-                            )
+                            Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward")
                         }
-                        
+
+                        Button {
+                            store.addToQueue(video)
+                        } label: {
+                            Label("Add to Queue", systemImage: "text.badge.plus")
+                        }
+
                         Divider()
                         
                         if store.playlists.isEmpty {
