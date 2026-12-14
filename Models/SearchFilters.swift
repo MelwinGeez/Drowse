@@ -86,7 +86,15 @@ struct SearchFilters: Equatable {
     var uploadDate: UploadDate = .any
     var sort: Sort = .relevance
 
-    var hasActiveFilters: Bool {
-        duration != .any || uploadDate != .any || sort != .relevance
+    nonisolated init(
+        scope: Scope = .videos,
+        duration: Duration = .any,
+        uploadDate: UploadDate = .any,
+        sort: Sort = .relevance
+    ) {
+        self.scope = scope
+        self.duration = duration
+        self.uploadDate = uploadDate
+        self.sort = sort
     }
 }
