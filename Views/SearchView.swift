@@ -680,39 +680,8 @@ struct SearchView: View {
 
             guard !Task.isCancelled else { return }
 
-            // Update the landing page state and navigate to the results feed.
-            onSearchResults: { results, query, nextPageToken in
-                searchQuery = query
-                searchResults = results
-                searchNextPageToken = nextPageToken
-
-                withAnimation(.easeInOut(duration: 0.55)) {
-                    isSearchResultsPresented = true
-                }
-                SearchResultsView(
-                    store: store,
-                    query: searchQuery,
-                    results: searchResults,
-                    nextPageToken: searchNextPageToken,
-                    onBack: {
-                        withAnimation(.easeInOut(duration: 0.55)) {
-                            isSearchResultsPresented = false
-                            searchQuery = ""
-                            searchResults = []
-                            searchNextPageToken = nil
-                        }
-                    },
-                    onSelectTab: { tab in
-                        withAnimation(.easeInOut(duration: 0.32)) {
-                            isSearchResultsPresented = false
-                            isSearchPresented = false
-                            searchNextPageToken = nil
-                            store.selectedTab = tab
-                            store.collapsePlayer()
-                        }
-                    }
-                )
-            }
+            // Send the completed results to the independent results page.
+            onSearchResults(finalResults, query)
 
         } catch {
             guard !Task.isCancelled else { return }
