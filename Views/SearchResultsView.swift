@@ -813,6 +813,15 @@ struct SearchResultsView: View {
                             filterDivider
 
                             filterRow(
+                                title: "Duration",
+                                selection: $duration,
+                                options: ResultDurationFilter.allCases,
+                                field: .duration
+                            )
+
+                            filterDivider
+
+                            filterRow(
                                 title: "Upload date",
                                 selection: $uploadDate,
                                 options: ResultDateFilter.allCases,

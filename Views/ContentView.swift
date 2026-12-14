@@ -177,18 +177,14 @@ struct ContentView: View {
                     onBack: {
                         withAnimation(.easeInOut(duration: 0.55)) {
                             isSearchResultsPresented = false
-                            searchQuery = ""
-                            searchResults = []
-                            searchNextPageToken = nil
+                            isSearchPresented = true
                         }
                     },
                     onSelectTab: { tab in
                         withAnimation(.easeInOut(duration: 0.32)) {
                             isSearchResultsPresented = false
                             isSearchPresented = false
-                            searchQuery = ""
-                            searchResults = []
-                            searchNextPageToken = nil
+
                             store.selectedTab = tab
                             store.collapsePlayer()
                         }
@@ -207,9 +203,6 @@ struct ContentView: View {
                     withAnimation(.easeInOut(duration: 0.32)) {
                         isSearchResultsPresented = false
                         isSearchPresented = false
-
-                        searchQuery = ""
-                        searchResults = []
 
                         store.selectedTab = tab
                         store.collapsePlayer()
@@ -236,10 +229,13 @@ struct ContentView: View {
         }
 
         // MARK: - State changes
-        .onChange(of: store.selectedTab) { _, _ in
-            withAnimation(.easeInOut(duration: 0.3)) {
-                showFloatingCategories = false
-                isBottomNavigationVisible = true
+        .onChange(of: isSearchPresented) { _, isPresented in
+            guard isPresented, !searchResults.isEmpty else {
+                return
+            }
+
+            withAnimation(.easeInOut(duration: 0.45)) {
+                isSearchResultsPresented = true
             }
         }
         .preferredColorScheme(.dark)

@@ -57,33 +57,40 @@ struct SearchView: View {
                 .overlay(Color.black.opacity(0.10))
 
             // Soft toffee glow, brightest behind the central suggestion.
-            RadialGradient(
-                stops: [
-                    .init(
-                        color: Color(
-                            red: 0.40,
-                            green: 0.25,
-                            blue: 0.16
-                        ).opacity(0.62),
-                        location: 0
-                    ),
-                    .init(
-                        color: Color(
-                            red: 0.29,
-                            green: 0.19,
-                            blue: 0.13
-                        ).opacity(0.42),
-                        location: 0.42
-                    ),
-                    .init(
-                        color: CozyTheme.background.opacity(0.12),
-                        location: 1
-                    )
-                ],
-                center: UnitPoint(x: 0.5, y: 0.50),
-                startRadius: 8,
-                endRadius: 440
-            )
+            GeometryReader { geometry in
+                RadialGradient(
+                    stops: [
+                        .init(
+                            color: Color(
+                                red: 0.40,
+                                green: 0.25,
+                                blue: 0.16
+                            ).opacity(0.62),
+                            location: 0
+                        ),
+                        .init(
+                            color: Color(
+                                red: 0.29,
+                                green: 0.19,
+                                blue: 0.13
+                            ).opacity(0.42),
+                            location: 0.42
+                        ),
+                        .init(
+                            color: CozyTheme.background.opacity(0.12),
+                            location: 1
+                        )
+                    ],
+                    center: UnitPoint(x: 0.5, y: 0.50),
+                    startRadius: 8,
+                    endRadius: 440
+                )
+                .frame(
+                    width: geometry.size.width,
+                    height: geometry.size.height
+                )
+            }
+            .ignoresSafeArea(.keyboard)
             .allowsHitTesting(false)
 
             VStack(spacing: 0) {
@@ -291,7 +298,6 @@ struct SearchView: View {
         focusTask?.cancel()
 
         searchFocused = false
-        searchText = ""
         liveSuggestions = []
         results = []
         errorMessage = nil

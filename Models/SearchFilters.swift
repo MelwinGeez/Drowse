@@ -79,6 +79,8 @@ struct SearchFilters: Equatable {
         }
     }
 
+    nonisolated init() {}
+
     var scope: Scope = .videos
     var duration: Duration = .any
     var uploadDate: UploadDate = .any
