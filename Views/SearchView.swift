@@ -126,7 +126,6 @@ struct SearchView: View {
             ).isEmpty && liveSuggestions.isEmpty && !hasSubmittedSearch {
                 idleSuggestions
                     .frame(maxWidth: 340)
-                    .frame(height: 190)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
                     .transition(.opacity)

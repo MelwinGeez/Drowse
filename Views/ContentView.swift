@@ -165,10 +165,11 @@ struct ContentView: View {
                         }
                     }
                 )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(CozyTheme.background.ignoresSafeArea())
-                    .transition(.opacity)
-                    .zIndex(20)
+                .ignoresSafeArea(.keyboard, edges: .all)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(CozyTheme.background.ignoresSafeArea())
+                .transition(.opacity)
+                .zIndex(20)
             }
 
             // MARK: - Independent search results page
