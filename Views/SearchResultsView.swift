@@ -15,7 +15,6 @@ struct SearchResultsView: View {
     @State private var selectedDuration: ResultDurationFilter = .any
     @State private var selectedUploadDate: ResultDateFilter = .any
     @State private var selectedSort: ResultSortFilter = .relevance
-    @State private var selectedFeedLength: ResultFeedLengthFilter = .thirtyMinutes
     
     var body: some View {
         ZStack {
@@ -36,24 +35,15 @@ struct SearchResultsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear {
-            selectedFeedLength = .from(
-                seconds: store.maximumFeedDurationSeconds
-            )
-        }
         .sheet(isPresented: $showingFilters) {
             SearchFiltersSheet(
                 duration: selectedDuration,
                 uploadDate: selectedUploadDate,
-                sort: selectedSort,
-                feedLength: selectedFeedLength,
-                onApply: { duration, uploadDate, sort, feedLength in
+                sort: selectedSort, feedLength: <#SearchResultsView.ResultFeedLengthFilter#>,
+                onApply: { duration, uploadDate, sort,<#arg#>  in
                     selectedDuration = duration
                     selectedUploadDate = uploadDate
                     selectedSort = sort
-                    selectedFeedLength = feedLength
-
-                    store.maximumFeedDurationSeconds = feedLength.seconds
                 }
             )
             .presentationDetents([.large])
@@ -716,8 +706,7 @@ struct SearchResultsView: View {
                 Spacer()
 
                 Button {
-                    onApply(duration, uploadDate, sort, feedLength)
-                    feedLength = .thirtyMinutes
+                    onApply(duration, uploadDate, sort, <#SearchResultsView.ResultFeedLengthFilter#>)
                     dismiss()
                 } label: {
                     Text("Apply")

@@ -79,7 +79,7 @@ struct SearchView: View {
                         location: 1
                     )
                 ],
-                center: UnitPoint(x: 0.5, y: 0.55),
+                center: UnitPoint(x: 0.5, y: 0.50),
                 startRadius: 8,
                 endRadius: 440
             )
@@ -124,9 +124,10 @@ struct SearchView: View {
                         )
                         .position(
                             x: geometry.size.width / 2,
-                            y: geometry.size.height * 0.56
+                            y: geometry.size.height / 2
                         )
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea(.keyboard, edges: .all)
                 .allowsHitTesting(false)
                 .transition(.opacity)
