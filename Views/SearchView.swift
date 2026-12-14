@@ -132,16 +132,14 @@ struct SearchView: View {
                         )
                         .position(
                             x: geometry.size.width / 2,
-                            y: geometry.size.height / 2
+                            y: UIScreen.main.bounds.midY
                         )
                 }
-                // Keep this suggestion layer independent of keyboard movement.
                 .ignoresSafeArea(.keyboard, edges: .all)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .allowsHitTesting(false)
                 .transition(.opacity)
             }
-
         }
         .background(CozyTheme.background)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
