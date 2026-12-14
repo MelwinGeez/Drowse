@@ -1730,53 +1730,53 @@ final class DrowseStore: ObservableObject {
 
         saveState()
     }
-}
 
-// MARK: - Persistent discovery history
+    // MARK: - Persistent discovery history
 
-func unseenDiscoveryVideos(
-    _ videos: [SleepVideo],
-    for key: String
-) -> [SleepVideo] {
-    let seenIDs = discoverySeenIDs[key, default: []]
+    func unseenDiscoveryVideos(
+        _ videos: [SleepVideo],
+        for key: String
+    ) -> [SleepVideo] {
+        let seenIDs = discoverySeenIDs[key, default: []]
 
-    return videos.filter {
-        !seenIDs.contains($0.youtubeID)
-    }
-}
-
-func markDiscoveryVideosAsSeen(
-    _ videos: [SleepVideo],
-    for key: String
-) {
-    guard !videos.isEmpty else { return }
-
-    var seenIDs = discoverySeenIDs[key, default: []]
-
-    for video in videos {
-        seenIDs.insert(video.youtubeID)
+        return videos.filter {
+            !seenIDs.contains($0.youtubeID)
+        }
     }
 
-    discoverySeenIDs[key] = seenIDs
-    DrowseDiscoveryPersistence.save(discoverySeenIDs)
-}
+    func markDiscoveryVideosAsSeen(
+        _ videos: [SleepVideo],
+        for key: String
+    ) {
+        guard !videos.isEmpty else { return }
 
-func discoveryKey(for category: SleepCategory) -> String {
-    "category:\(category.rawValue)"
-}
+        var seenIDs = discoverySeenIDs[key, default: []]
 
-func discoveryKey(for customCategoryID: UUID) -> String {
-    "custom:\(customCategoryID.uuidString)"
-}
+        for video in videos {
+            seenIDs.insert(video.youtubeID)
+        }
 
-func discoveryKey(forSearch query: String) -> String {
-    let normalizedQuery = query
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-        .folding(
-            options: [.caseInsensitive, .diacriticInsensitive],
-            locale: .current
-        )
-        .lowercased()
+        discoverySeenIDs[key] = seenIDs
+        DrowseDiscoveryPersistence.save(discoverySeenIDs)
+    }
 
-    return "search:\(normalizedQuery)"
+    func discoveryKey(for category: SleepCategory) -> String {
+        "category:\(category.rawValue)"
+    }
+
+    func discoveryKey(for customCategoryID: UUID) -> String {
+        "custom:\(customCategoryID.uuidString)"
+    }
+
+    func discoveryKey(forSearch query: String) -> String {
+        let normalizedQuery = query
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(
+                options: [.caseInsensitive, .diacriticInsensitive],
+                locale: .current
+            )
+            .lowercased()
+
+        return "search:\(normalizedQuery)"
+    }
 }

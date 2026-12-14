@@ -19,6 +19,7 @@ struct ContentView: View {
     @State private var isSearchResultsPresented = false
     @State private var searchQuery = ""
     @State private var searchResults: [SleepVideo] = []
+    @State private var searchNextPageToken: String?
 
     private let searchLogger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "Drowse",
@@ -150,9 +151,10 @@ struct ContentView: View {
                             isSearchResultsPresented = false
                         }
                     },
-                    onSearchResults: { results, query in
+                    onSearchResults: { results, query, nextPageToken in
                         searchQuery = query
                         searchResults = results
+                        searchNextPageToken = nextPageToken
 
                         withAnimation(.easeInOut(duration: 0.55)) {
                             isSearchResultsPresented = true
@@ -171,17 +173,22 @@ struct ContentView: View {
                     store: store,
                     query: searchQuery,
                     results: searchResults,
+                    nextPageToken: searchNextPageToken,
                     onBack: {
                         withAnimation(.easeInOut(duration: 0.55)) {
                             isSearchResultsPresented = false
                             searchQuery = ""
                             searchResults = []
+                            searchNextPageToken = nil
                         }
                     },
                     onSelectTab: { tab in
                         withAnimation(.easeInOut(duration: 0.32)) {
                             isSearchResultsPresented = false
                             isSearchPresented = false
+                            searchQuery = ""
+                            searchResults = []
+                            searchNextPageToken = nil
                             store.selectedTab = tab
                             store.collapsePlayer()
                         }

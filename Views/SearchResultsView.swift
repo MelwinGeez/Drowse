@@ -791,23 +791,6 @@ struct SearchResultsView: View {
         self.onApply = onApply
     }
 
-        init(
-            duration: ResultDurationFilter,
-            uploadDate: ResultDateFilter,
-            sort: ResultSortFilter,
-            onApply: @escaping (
-                ResultDurationFilter,
-                ResultDateFilter,
-                ResultSortFilter,
-
-            ) -> Void
-        ) {
-            _duration = State(initialValue: duration)
-            _uploadDate = State(initialValue: uploadDate)
-            _sort = State(initialValue: sort)
-            self.onApply = onApply
-        }
-
         var body: some View {
             ZStack {
                 LinearGradient(

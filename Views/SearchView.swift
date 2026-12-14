@@ -681,7 +681,7 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
 
             // Send the completed results to the independent results page.
-            onSearchResults(finalResults, query)
+            onSearchResults(finalResults, query, nextPageToken)
 
         } catch {
             guard !Task.isCancelled else { return }
