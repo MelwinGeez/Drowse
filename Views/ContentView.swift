@@ -20,6 +20,8 @@ struct ContentView: View {
     @State private var searchQuery = ""
     @State private var searchResults: [SleepVideo] = []
     @State private var searchNextPageToken: String?
+    @State private var hasSearchResultsPage = false
+    @State private var searchSessionID = UUID()
 
     private let searchLogger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "Drowse",
@@ -155,6 +157,8 @@ struct ContentView: View {
                         searchQuery = query
                         searchResults = results
                         searchNextPageToken = nextPageToken
+                        searchSessionID = UUID()
+                        hasSearchResultsPage = true
 
                         withAnimation(.easeInOut(duration: 0.55)) {
                             isSearchResultsPresented = true
@@ -168,7 +172,7 @@ struct ContentView: View {
             }
 
             // MARK: - Independent search results page
-            if isSearchResultsPresented {
+            if hasSearchResultsPage {
                 SearchResultsView(
                     store: store,
                     query: searchQuery,
@@ -190,10 +194,14 @@ struct ContentView: View {
                         }
                     }
                 )
+                .id(searchSessionID)
+                .opacity(isSearchResultsPresented ? 1 : 0)
+                .allowsHitTesting(isSearchResultsPresented)
+                .accessibilityHidden(!isSearchResultsPresented)
                 .transition(.opacity)
-                .zIndex(20)
+                .zIndex(isSearchResultsPresented ? 20 : 0)
             }
-        } // End of main ZStack
+        }
 
         // MARK: - Bottom navigation
         .safeAreaInset(edge: .bottom, spacing: 0) {

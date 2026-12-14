@@ -124,21 +124,12 @@ struct SearchView: View {
             if searchText.trimmingCharacters(
                 in: .whitespacesAndNewlines
             ).isEmpty && liveSuggestions.isEmpty && !hasSubmittedSearch {
-                GeometryReader { geometry in
-                    idleSuggestions
-                        .frame(
-                            width: min(geometry.size.width - 44, 340),
-                            height: 190
-                        )
-                        .position(
-                            x: geometry.size.width / 2,
-                            y: geometry.size.height / 2
-                        )
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ignoresSafeArea(.keyboard, edges: .all)
-                .allowsHitTesting(false)
-                .transition(.opacity)
+                idleSuggestions
+                    .frame(maxWidth: 340)
+                    .frame(height: 190)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
             }
         }
         .background(CozyTheme.background)
