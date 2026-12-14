@@ -124,12 +124,24 @@ struct SearchView: View {
             if searchText.trimmingCharacters(
                 in: .whitespacesAndNewlines
             ).isEmpty && liveSuggestions.isEmpty && !hasSubmittedSearch {
-                idleSuggestions
-                    .frame(maxWidth: 340)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
+                GeometryReader { geometry in
+                    idleSuggestions
+                        .frame(
+                            width: min(340, geometry.size.width - 44),
+                            height: 190
+                        )
+                        .position(
+                            x: geometry.size.width / 2,
+                            y: geometry.size.height / 2
+                        )
+                }
+                // Keep this suggestion layer independent of keyboard movement.
+                .ignoresSafeArea(.keyboard, edges: .all)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(false)
+                .transition(.opacity)
             }
+
         }
         .background(CozyTheme.background)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
