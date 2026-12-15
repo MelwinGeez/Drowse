@@ -758,7 +758,8 @@ struct SearchView: View {
         do {
             let response = try await youtubeService.searchVideos(
                 query: query,
-                maxResults: 50
+                maxResults: 50,
+                filters: SearchFilters(sort: .newest)
             )
 
             guard !Task.isCancelled else { return }
