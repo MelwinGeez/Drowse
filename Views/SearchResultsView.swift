@@ -15,13 +15,14 @@ struct SearchResultsView: View {
     @State private var showingFilters = false
     @State private var selectedDuration: ResultDurationFilter = .any
     @State private var selectedUploadDate: ResultDateFilter = .any
-    @State private var selectedSort: ResultSortFilter = .relevance
+    @State private var selectedSort: ResultSortFilter = .newest
     @State private var loadedResults: [SleepVideo] = []
     @State private var currentPageToken: String?
     @State private var isLoadingMoreResults = false
     @State private var hasInitializedResults = false
     @State private var channelHighlights: [SleepVideo] = []
     @State private var channelHighlightName = ""
+    @State private var searchChannelID: String? = nil
     @State private var isLoadingChannelHighlights = false
 
     private let youtubeService = YouTubeService()
@@ -304,7 +305,11 @@ struct SearchResultsView: View {
             .frame(maxWidth: .infinity)
         }
         .refreshable {
-            await refreshSearchResults()
+            await refreshSearchResults(
+                duration: selectedDuration,
+                uploadDate: selectedUploadDate,
+                sort: selectedSort
+            )
         }
         .scrollIndicators(.hidden)
     }
