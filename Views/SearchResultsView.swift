@@ -21,6 +21,9 @@ struct SearchResultsView: View {
     @State private var currentPageToken: String?
     @State private var isLoadingMoreResults = false
     @State private var hasInitializedResults = false
+    @State private var channelHighlights: [SleepVideo] = []
+    @State private var channelHighlightName = ""
+    @State private var isLoadingChannelHighlights = false
 
     private let youtubeService = YouTubeService()
     
@@ -35,7 +38,9 @@ struct SearchResultsView: View {
             VStack(spacing: 0) {
                 header
                 
-                if filteredResults.isEmpty {
+                if filteredResults.isEmpty
+                    && channelHighlights.isEmpty
+                    && !isLoadingChannelHighlights {
                     emptyResults
                 } else {
                     resultsFeed
@@ -76,10 +81,9 @@ struct SearchResultsView: View {
                 for: key
             )
 
-            if filteredResults.count < 6 {
-                Task {
-                    await loadUntilEnoughResults()
-                }
+            Task {
+                await loadChannelHighlights(from: results)
+                await loadUntilEnoughResults()
             }
         }
         .onChange(of: selectedDuration) { _, _ in
@@ -252,6 +256,10 @@ struct SearchResultsView: View {
                         .foregroundStyle(CozyTheme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                
+                if !channelHighlights.isEmpty || isLoadingChannelHighlights {
+                    channelHighlightsSection
+                }
 
                 HStack {
                     Spacer()
@@ -278,6 +286,117 @@ struct SearchResultsView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
+    }
+    
+    // MARK: - Channel highlights
+
+    private func normalizedChannelName(_ value: String) -> String {
+        value
+            .folding(
+                options: [.caseInsensitive, .diacriticInsensitive],
+                locale: .current
+            )
+            .filter { $0.isLetter || $0.isNumber }
+    }
+
+    @MainActor
+    private func loadChannelHighlights(
+        from searchResults: [SleepVideo]
+    ) async {
+        let normalizedQuery = normalizedChannelName(query)
+
+        // Only show this section when the search exactly matches
+        // a channel represented in the initial search results.
+        guard let matchingVideo = searchResults.first(where: {
+            normalizedChannelName($0.channel) == normalizedQuery
+        }),
+        let channelID = matchingVideo.channelID else {
+            channelHighlights = []
+            channelHighlightName = ""
+            return
+        }
+
+        channelHighlightName = matchingVideo.channel
+        isLoadingChannelHighlights = true
+
+        defer {
+            isLoadingChannelHighlights = false
+        }
+
+        do {
+            let response = try await youtubeService.searchVideos(
+                query: "",
+                maxResults: 50,
+                filters: SearchFilters(
+                    duration: .any,
+                    uploadDate: .year,
+                    sort: .relevance
+                ),
+                channelID: channelID
+            )
+
+            let videos = await makeSearchVideos(
+                from: response.items
+            )
+
+            // Exclude short-form-length videos and anything without
+            // duration metadata. Keep YouTube's relevance ordering.
+            channelHighlights = Array(
+                videos
+                    .filter {
+                        ($0.durationSeconds ?? 0) >= 240
+                    }
+                    .prefix(10)
+            )
+
+        } catch {
+            channelHighlights = []
+
+            print(
+                "[Drowse Search] Channel highlights failed: \(error)"
+            )
+        }
+    }
+    
+    private var channelHighlightsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(CozyTheme.warmAccent)
+
+                Text("RECENT FROM \(channelHighlightName.uppercased())")
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(1.4)
+                    .foregroundStyle(CozyTheme.textPrimary)
+
+                Spacer()
+
+                Text("\(channelHighlights.count)/10")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(CozyTheme.textSecondary)
+            }
+
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 13) {
+                    ForEach(channelHighlights) { video in
+                        ChannelHighlightCard(
+                            video: video,
+                            store: store
+                        )
+                        .frame(width: 225)
+                    }
+
+                    if isLoadingChannelHighlights {
+                        ProgressView()
+                            .tint(CozyTheme.warmAccent)
+                            .frame(width: 50, height: 150)
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+            .scrollIndicators(.hidden)
+            .contentMargins(.horizontal, -18)
+        }
     }
     
     // MARK: - Search pagination
@@ -475,6 +594,101 @@ struct SearchResultsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 28)
+    }
+    
+    private struct ChannelHighlightCard: View {
+        let video: SleepVideo
+
+        @ObservedObject var store: DrowseStore
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    store.openVideo(video)
+                } label: {
+                    ZStack(alignment: .bottomTrailing) {
+                        AsyncImage(url: video.thumbnailURL) { phase in
+                            switch phase {
+                            case .success(let image):
+                                image
+                                    .resizable()
+                                    .scaledToFill()
+
+                            case .failure:
+                                placeholder
+
+                            case .empty:
+                                placeholder
+                                    .overlay {
+                                        ProgressView()
+                                            .tint(CozyTheme.warmAccent)
+                                    }
+
+                            @unknown default:
+                                placeholder
+                            }
+                        }
+                        .frame(height: 127)
+                        .frame(maxWidth: .infinity)
+                        .clipped()
+
+                        if let duration = video.durationText {
+                            Text(duration)
+                                .font(.system(size: 10, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Color.black.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 4)
+                                )
+                                .padding(7)
+                        }
+                    }
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 12)
+                    )
+                }
+                .buttonStyle(.plain)
+
+                Text(video.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(CozyTheme.textPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                HStack(spacing: 5) {
+                    Text(video.publishedDateText ?? video.channel)
+                        .font(.system(size: 10))
+                        .foregroundStyle(CozyTheme.textSecondary)
+
+                    if video.publishedDateText != nil {
+                        Circle()
+                            .fill(CozyTheme.textSecondary.opacity(0.5))
+                            .frame(width: 3, height: 3)
+
+                        Text(video.channel)
+                            .font(.system(size: 10))
+                            .foregroundStyle(CozyTheme.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        private var placeholder: some View {
+            Rectangle()
+                .fill(CozyTheme.elevatedSurface)
+                .overlay {
+                    Image(systemName: "play.rectangle")
+                        .font(.system(size: 28))
+                        .foregroundStyle(CozyTheme.warmAccent)
+                }
+                .frame(height: 127)
+        }
     }
     
     // MARK: - Search result video card
