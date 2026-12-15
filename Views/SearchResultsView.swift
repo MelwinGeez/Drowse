@@ -15,7 +15,7 @@ struct SearchResultsView: View {
     @State private var showingFilters = false
     @State private var selectedDuration: ResultDurationFilter = .any
     @State private var selectedUploadDate: ResultDateFilter = .any
-    @State private var selectedSort: ResultSortFilter = .newest
+    @State private var selectedSort: ResultSortFilter = .relevance
     @State private var loadedResults: [SleepVideo] = []
     @State private var currentPageToken: String?
     @State private var isLoadingMoreResults = false
@@ -23,7 +23,6 @@ struct SearchResultsView: View {
     @State private var channelHighlights: [SleepVideo] = []
     @State private var channelHighlightName = ""
     @State private var isLoadingChannelHighlights = false
-    @State private var searchChannelID: String?
 
     private let youtubeService = YouTubeService()
     
@@ -148,12 +147,7 @@ struct SearchResultsView: View {
             } else {
                 matchesDate = true
             }
-
-            // If this is an exact channel search, only show that channel's videos.
-            let matchesChannel = searchChannelID == nil
-                || video.channelID == searchChannelID
-
-            return matchesDuration && matchesDate && matchesChannel
+            return matchesDuration && matchesDate
         }
 
         switch selectedSort {
@@ -324,32 +318,43 @@ struct SearchResultsView: View {
     ) async {
         let normalizedQuery = normalizedChannelName(query)
 
-        // Only show this section when the search exactly matches
-        // a channel represented in the initial search results.
-        guard let matchingVideo = searchResults.first(where: {
-            normalizedChannelName($0.channel) == normalizedQuery
-        }),
-        let channelID = matchingVideo.channelID else {
-            searchChannelID = nil
-            channelHighlights = []
-            channelHighlightName = ""
-            return
-        }
-
-        searchChannelID = channelID
-        channelHighlightName = matchingVideo.channel
+        // Start by clearing any previous channel match.
+        channelHighlights = []
+        channelHighlightName = ""
+        isLoadingChannelHighlights = true
 
         defer {
             isLoadingChannelHighlights = false
         }
 
         do {
+            // Search for channels directly instead of guessing the channel
+            // from the first page of video search results.
+            let channelResponse = try await youtubeService.searchChannels(
+                query: query,
+                maxResults: 10
+            )
+
+            // Require an exact normalized channel-name match.
+            guard let matchingChannel = channelResponse.items.first(where: {
+                normalizedChannelName($0.snippet.channelTitle)
+                    == normalizedQuery
+            }),
+            let channelID = matchingChannel.id.channelId else {
+                return
+            }
+
+            channelHighlightName = matchingChannel.snippet.channelTitle
+
+            // Fetch videos belonging exclusively to this channel.
+            // An empty query plus channelID avoids matching videos that
+            // merely mention the creator in their title or description.
             let response = try await youtubeService.searchVideos(
                 query: "",
                 maxResults: 50,
                 filters: SearchFilters(
                     duration: .any,
-                    uploadDate: .year,
+                    uploadDate: .any,
                     sort: .newest
                 ),
                 channelID: channelID
@@ -359,12 +364,16 @@ struct SearchResultsView: View {
                 from: response.items
             )
 
-            // Exclude short-form-length videos and anything without
-            // duration metadata. Keep YouTube's relevance ordering.
+            // Exclude videos of three minutes or less.
+            // Keep the ten most recent remaining videos.
             channelHighlights = Array(
                 videos
                     .filter {
-                        ($0.durationSeconds ?? 0) >= 180
+                        guard let duration = $0.durationSeconds else {
+                            return false
+                        }
+
+                        return duration > 180
                     }
                     .prefix(10)
             )
@@ -454,11 +463,10 @@ struct SearchResultsView: View {
 
         do {
             let response = try await youtubeService.searchVideos(
-                query: searchChannelID == nil ? query : "",
+                query: query,
                 pageToken: pageToken,
                 maxResults: 50,
-                filters: SearchFilters(sort: .newest),
-                channelID: searchChannelID
+                filters: SearchFilters()
             )
 
             let newVideos = await makeSearchVideos(
@@ -509,10 +517,9 @@ struct SearchResultsView: View {
 
         do {
             let response = try await youtubeService.searchVideos(
-                query: searchChannelID == nil ? query : "",
+                query: query,
                 maxResults: 50,
-                filters: SearchFilters(sort: .newest),
-                channelID: searchChannelID
+                filters: SearchFilters()
             )
 
             let refreshedVideos = await makeSearchVideos(
