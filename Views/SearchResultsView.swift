@@ -22,6 +22,7 @@ struct SearchResultsView: View {
     @State private var hasInitializedResults = false
     @State private var channelHighlights: [SleepVideo] = []
     @State private var channelHighlightName = ""
+    @State private var channelUploadsPlaylistID: String? = nil
     @State private var searchChannelID: String? = nil
     @State private var isLoadingChannelHighlights = false
 
@@ -83,16 +84,6 @@ struct SearchResultsView: View {
 
             Task {
                 await loadChannelHighlights()
-                await loadUntilEnoughResults()
-            }
-        }
-        .onChange(of: selectedDuration) { _, _ in
-            Task {
-                await loadUntilEnoughResults()
-            }
-        }
-        .onChange(of: selectedUploadDate) { _, _ in
-            Task {
                 await loadUntilEnoughResults()
             }
         }
@@ -333,6 +324,8 @@ struct SearchResultsView: View {
 
         channelHighlights = []
         channelHighlightName = ""
+        searchChannelID = nil
+        channelUploadsPlaylistID = nil
         isLoadingChannelHighlights = true
 
         defer {
@@ -340,63 +333,154 @@ struct SearchResultsView: View {
         }
 
         do {
-            // Search for channels directly, independently of video results.
-            let channelResponse = try await youtubeService.searchChannels(
-                query: query,
-                maxResults: 10
-            )
-
-            // Only activate channel mode when the channel name matches
-            // the search query exactly (ignoring case and punctuation).
-            guard let matchingChannel = channelResponse.items.first(where: {
-                normalizedChannelName($0.snippet.channelTitle)
-                    == normalizedQuery
-            }),
-            let channelID = matchingChannel.id.channelId else {
-                searchChannelID = nil
-                channelHighlights = []
-                channelHighlightName = ""
+            guard let channel = try await youtubeService.resolveExactChannel(
+                query: query
+            ) else {
+                // Not an exact channel-name match.
+                // Keep the ordinary video-search results.
                 return
             }
 
-            searchChannelID = channelID
-            channelHighlightName = matchingChannel.snippet.channelTitle
+            searchChannelID = channel.id
+            channelUploadsPlaylistID = channel.uploadsPlaylistID
+            channelHighlightName = channel.title
 
-            // Fetch the channel's newest uploads, without a one-year limit.
-            let response = try await youtubeService.searchVideos(
-                query: "",
-                maxResults: 50,
-                filters: SearchFilters(
-                    duration: .any,
-                    uploadDate: .any,
-                    sort: .newest
-                ),
-                channelID: channelID
-            )
-
-            let videos = await makeSearchVideos(from: response.items)
-
-            // Keep videos longer than three minutes.
-            let eligibleVideos = videos.filter {
-                ($0.durationSeconds ?? 0) > 180
-            }
-
-            // The slider shows the ten newest eligible uploads.
-            channelHighlights = Array(eligibleVideos.prefix(10))
-
-            // Important: the main feed now also contains this channel's
-            // uploads, rather than the original global search results.
-            loadedResults = eligibleVideos
-            currentPageToken = response.nextPageToken
+            try await loadInitialChannelUploads()
 
         } catch {
-            // If channel lookup fails, preserve the original search results.
+            // Preserve ordinary search results if channel resolution fails.
             searchChannelID = nil
+            channelUploadsPlaylistID = nil
             channelHighlights = []
             channelHighlightName = ""
 
             print(
-                "[Drowse Search] Channel highlights failed: \(error)"
+                "[Drowse Search] Channel resolution failed: \(error)"
+            )
+        }
+    }
+
+    @MainActor
+    private func loadInitialChannelUploads() async throws{
+        guard let playlistID = channelUploadsPlaylistID,
+              let channelID = searchChannelID else {
+            return
+        }
+
+        var collectedVideos: [SleepVideo] = []
+        var pageToken: String?
+        var pagesFetched = 0
+
+        // Fetch additional playlist pages if necessary to find ten
+        // videos that are long enough to be included in Drowse.
+        while collectedVideos.count < 10,
+              pagesFetched < 4 {
+
+            let response = try await youtubeService.fetchChannelUploads(
+                playlistID: playlistID,
+                pageToken: pageToken,
+                maxResults: 50
+            )
+
+            let pageVideos = await makeChannelVideos(
+                from: response.items,
+                channelID: channelID
+            )
+
+            let existingIDs = Set(
+                collectedVideos.map(\.youtubeID)
+            )
+
+            collectedVideos.append(
+                contentsOf: pageVideos.filter {
+                    !existingIDs.contains($0.youtubeID)
+                }
+            )
+
+            pageToken = response.nextPageToken
+            pagesFetched += 1
+
+            if pageToken == nil {
+                break
+            }
+        }
+
+        // The first ten eligible uploads belong exclusively to the
+        // horizontal "Recent from..." section.
+        channelHighlights = Array(
+            collectedVideos.prefix(10)
+        )
+
+        // The vertical feed starts after those ten videos.
+        loadedResults = Array(
+            collectedVideos.dropFirst(10)
+        )
+
+        currentPageToken = pageToken
+    }
+
+    @MainActor
+    private func makeChannelVideos(
+        from items: [YouTubePlaylistItem],
+        channelID: String
+    ) async -> [SleepVideo] {
+
+        let videoIDs = items.compactMap {
+            $0.contentDetails?.videoId
+                ?? $0.snippet.resourceId?.videoId
+        }
+
+        guard !videoIDs.isEmpty else {
+            return []
+        }
+
+        let metadata = (
+            try? await youtubeService.fetchMetadata(
+                videoIDs: videoIDs
+            )
+        ) ?? [:]
+
+        return items.compactMap { item -> SleepVideo? in
+
+            guard let videoID =
+                    item.contentDetails?.videoId
+                    ?? item.snippet.resourceId?.videoId,
+                  let videoMetadata = metadata[videoID],
+
+                  // Never mix videos from a different channel into
+                  // this channel's uploads feed.
+                  videoMetadata.channelID == channelID,
+
+                  // Drowse excludes Shorts-length videos.
+                  let duration = videoMetadata.durationSeconds,
+                  duration > 180 else {
+                return nil
+            }
+
+            let thumbnail =
+                item.snippet.thumbnails?.high
+                ?? item.snippet.thumbnails?.medium
+                ?? item.snippet.thumbnails?.defaultThumbnail
+
+            return SleepVideo(
+                id: videoID,
+                youtubeID: videoID,
+                channel: channelHighlightName,
+                category: .forYou,
+                subtitleText: item.snippet.description ?? "",
+                accentSymbol: "magnifyingglass",
+                customThumbnailURL: thumbnail.flatMap {
+                    URL(string: $0.url)
+                },
+                title: item.snippet.title,
+                description: videoMetadata.description
+                    ?? item.snippet.description
+                    ?? "",
+                badgeText: "Search",
+                durationSeconds: duration,
+                publishedAt: videoMetadata.publishedAt,
+                channelID: channelID,
+                channelThumbnailURL: videoMetadata.channelThumbnailURL
             )
         }
     }
@@ -523,31 +607,56 @@ struct SearchResultsView: View {
         }
 
         isLoadingMoreResults = true
+
         defer {
             isLoadingMoreResults = false
         }
 
         do {
-            let response = try await youtubeService.searchVideos(
-                query: searchChannelID == nil ? query : "",
-                pageToken: pageToken,
-                maxResults: 50,
-                filters: makeAPIFilters(
-                    duration: selectedDuration,
-                    uploadDate: selectedUploadDate,
-                    sort: selectedSort
-                ),
-                channelID: searchChannelID
-            )
+            let newVideos: [SleepVideo]
+            let nextToken: String?
 
-            let newVideos = await makeSearchVideos(
-                from: response.items
-            )
+            if let playlistID = channelUploadsPlaylistID,
+               let channelID = searchChannelID {
 
-            // Avoid duplicates within this search session, but don't
-            // suppress videos simply because they appeared in an older search.
+                // Channel searches paginate through the actual uploads playlist.
+                let response = try await youtubeService.fetchChannelUploads(
+                    playlistID: playlistID,
+                    pageToken: pageToken,
+                    maxResults: 50
+                )
+
+                newVideos = await makeChannelVideos(
+                    from: response.items,
+                    channelID: channelID
+                )
+
+                nextToken = response.nextPageToken
+
+            } else {
+
+                // Ordinary searches continue using YouTube video search.
+                let response = try await youtubeService.searchVideos(
+                    query: query,
+                    pageToken: pageToken,
+                    maxResults: 50,
+                    filters: makeAPIFilters(
+                        duration: selectedDuration,
+                        uploadDate: selectedUploadDate,
+                        sort: selectedSort
+                    )
+                )
+
+                newVideos = await makeSearchVideos(
+                    from: response.items
+                )
+
+                nextToken = response.nextPageToken
+            }
+
+            // Include the horizontal highlights when checking for duplicates.
             let existingIDs = Set(
-                loadedResults.map(\.youtubeID)
+                (channelHighlights + loadedResults).map(\.youtubeID)
             )
 
             let uniqueVideos = newVideos.filter {
@@ -555,10 +664,12 @@ struct SearchResultsView: View {
             }
 
             loadedResults.append(contentsOf: uniqueVideos)
-            currentPageToken = response.nextPageToken
+            currentPageToken = nextToken
 
         } catch {
-            print("[Drowse Search Results] Pagination failed: \(error)")
+            print(
+                "[Drowse Search Results] Pagination failed: \(error)"
+            )
         }
     }
 
@@ -585,43 +696,58 @@ struct SearchResultsView: View {
         uploadDate: ResultDateFilter,
         sort: ResultSortFilter
     ) async {
+
         let previousResults = loadedResults
+        let previousHighlights = channelHighlights
+        let previousPageToken = currentPageToken
 
         loadedResults = []
         currentPageToken = nil
 
         do {
-            let response = try await youtubeService.searchVideos(
-                query: searchChannelID == nil ? query : "",
-                maxResults: 50,
-                filters: makeAPIFilters(
-                    duration: duration,
-                    uploadDate: uploadDate,
-                    sort: sort
-                ),
-                channelID: searchChannelID
-            )
+            if channelUploadsPlaylistID != nil,
+               searchChannelID != nil {
 
-            let refreshedVideos = await makeSearchVideos(
-                from: response.items
-            )
+                // Refresh channel mode from the beginning of its uploads playlist.
+                try await loadInitialChannelUploads()
 
-            loadedResults = refreshedVideos.filter {
-                ($0.durationSeconds ?? 0) > 180
+            } else {
+
+                // Refresh an ordinary keyword search.
+                let response = try await youtubeService.searchVideos(
+                    query: query,
+                    maxResults: 50,
+                    filters: makeAPIFilters(
+                        duration: duration,
+                        uploadDate: uploadDate,
+                        sort: sort
+                    )
+                )
+
+                let refreshedVideos = await makeSearchVideos(
+                    from: response.items
+                )
+
+                loadedResults = refreshedVideos.filter {
+                    ($0.durationSeconds ?? 0) > 180
+                }
+
+                currentPageToken = response.nextPageToken
             }
-
-            currentPageToken = response.nextPageToken
 
             await loadUntilEnoughResults()
 
         } catch {
-            // Preserve the previous results only if the request itself fails.
+            // Restore the previous feed if refreshing fails.
             loadedResults = previousResults
+            channelHighlights = previousHighlights
+            currentPageToken = previousPageToken
 
             print(
                 "[Drowse Search Results] Refresh failed: \(error)"
             )
         }
+    }
     }
 
     @MainActor

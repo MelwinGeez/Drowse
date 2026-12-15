@@ -128,6 +128,109 @@ final class YouTubeService {
             responseType: YouTubeSearchResponse.self
         )
     }
+    
+    // MARK: - Channel uploads
+
+    func resolveExactChannel(
+        query: String
+    ) async throws -> YouTubeResolvedChannel? {
+
+        func normalized(_ value: String) -> String {
+            value
+                .folding(
+                    options: [.caseInsensitive, .diacriticInsensitive],
+                    locale: .current
+                )
+                .filter { $0.isLetter || $0.isNumber }
+        }
+
+        let normalizedQuery = normalized(query)
+
+        guard !normalizedQuery.isEmpty else {
+            return nil
+        }
+
+        let searchResponse = try await searchChannels(
+            query: query,
+            maxResults: 25
+        )
+
+        // Only investigate channels whose displayed name exactly matches
+        // the user's query, ignoring case, spaces and punctuation.
+        let candidates = searchResponse.items.filter {
+            normalized($0.snippet.channelTitle) == normalizedQuery
+        }
+
+        for candidate in candidates {
+            guard let channelID = candidate.id.channelId else {
+                continue
+            }
+
+            let details: YouTubeChannelDetailsResponse =
+                try await performRequest(
+                    endpoint: "channels",
+                    parameters: [
+                        URLQueryItem(
+                            name: "part",
+                            value: "snippet,contentDetails"
+                        ),
+                        URLQueryItem(
+                            name: "id",
+                            value: channelID
+                        )
+                    ],
+                    responseType: YouTubeChannelDetailsResponse.self
+                )
+
+            guard let channel = details.items.first,
+                  normalized(channel.snippet.title) == normalizedQuery else {
+                continue
+            }
+
+            return YouTubeResolvedChannel(
+                id: channel.id,
+                title: channel.snippet.title,
+                uploadsPlaylistID:
+                    channel.contentDetails.relatedPlaylists.uploads
+            )
+        }
+
+        return nil
+    }
+
+    func fetchChannelUploads(
+        playlistID: String,
+        pageToken: String? = nil,
+        maxResults: Int = 50
+    ) async throws -> YouTubePlaylistItemsResponse {
+
+        var parameters = [
+            URLQueryItem(name: "part", value: "snippet,contentDetails"),
+            URLQueryItem(
+                name: "playlistId",
+                value: playlistID
+            ),
+            URLQueryItem(
+                name: "maxResults",
+                value: String(min(max(maxResults, 1), 50))
+            )
+        ]
+
+        if let pageToken {
+            parameters.append(
+                URLQueryItem(
+                    name: "pageToken",
+                    value: pageToken
+                )
+            )
+        }
+
+        return try await performRequest(
+            endpoint: "playlistItems",
+            parameters: parameters,
+            responseType: YouTubePlaylistItemsResponse.self
+        )
+    }
 
     // MARK: - Video and channel metadata
 

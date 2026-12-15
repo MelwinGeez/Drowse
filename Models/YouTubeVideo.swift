@@ -251,3 +251,62 @@ struct YouTubeVideo: Identifiable {
         thumbnailURL = url
     }
 }
+
+// MARK: - Resolved channel
+
+struct YouTubeResolvedChannel {
+    let id: String
+    let title: String
+    let uploadsPlaylistID: String
+}
+
+struct YouTubeChannelDetailsResponse: Decodable {
+    let items: [YouTubeChannelDetails]
+}
+
+struct YouTubeChannelDetails: Decodable {
+    let id: String
+    let snippet: YouTubeChannelDetailsSnippet
+    let contentDetails: YouTubeChannelContentDetails
+}
+
+struct YouTubeChannelDetailsSnippet: Decodable {
+    let title: String
+}
+
+struct YouTubeChannelContentDetails: Decodable {
+    let relatedPlaylists: YouTubeRelatedPlaylists
+}
+
+struct YouTubeRelatedPlaylists: Decodable {
+    let uploads: String
+}
+
+// MARK: - Channel uploads playlist
+
+struct YouTubePlaylistItemsResponse: Decodable {
+    let nextPageToken: String?
+    let items: [YouTubePlaylistItem]
+}
+
+struct YouTubePlaylistItem: Decodable {
+    let snippet: YouTubePlaylistItemSnippet
+    let contentDetails: YouTubePlaylistItemContentDetails?
+}
+
+struct YouTubePlaylistItemSnippet: Decodable {
+    let title: String
+    let description: String?
+    let publishedAt: String?
+    let thumbnails: YouTubeThumbnails?
+    let resourceId: YouTubePlaylistResourceID?
+}
+
+struct YouTubePlaylistResourceID: Decodable {
+    let videoId: String?
+}
+
+struct YouTubePlaylistItemContentDetails: Decodable {
+    let videoId: String?
+    let videoPublishedAt: String?
+}
