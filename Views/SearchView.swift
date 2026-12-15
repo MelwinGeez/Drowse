@@ -13,6 +13,7 @@ struct SearchView: View {
     let onSearchResults: ([SleepVideo], String, String?) -> Void
 
     @FocusState private var searchFocused: Bool
+    @StateObject private var voiceSearch = VoiceSearchService()
 
     @State private var results: [SleepVideo] = []
     @State private var isSearching = false
@@ -185,9 +186,14 @@ struct SearchView: View {
             focusTask?.cancel()
             autocompleteTask?.cancel()
             searchFocused = false
+            voiceSearch.stopRecording()
         }
         .onChange(of: searchText) { _, newValue in
             updateAutocomplete(for: newValue)
+        }
+        .onChange(of: voiceSearch.transcribedText) { _, transcript in
+            guard !transcript.isEmpty else { return }
+            searchText = transcript
         }
     }
     
@@ -345,6 +351,44 @@ struct SearchView: View {
                 }
                 .buttonStyle(.plain)
             }
+            Button {
+                if voiceSearch.isRecording {
+                    voiceSearch.stopRecording()
+                } else {
+                    searchFocused = false
+
+                    Task {
+                        await voiceSearch.startRecording()
+                    }
+                }
+            } label: {
+                Image(
+                    systemName: voiceSearch.isRecording
+                        ? "stop.fill"
+                        : "mic.fill"
+                )
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(
+                    voiceSearch.isRecording
+                        ? CozyTheme.warmAccent
+                        : CozyTheme.textPrimary.opacity(0.85)
+                )
+                .frame(width: 34, height: 34)
+                .background {
+                    Circle()
+                        .fill(
+                            CozyTheme.warmAccent.opacity(
+                                voiceSearch.isRecording ? 0.22 : 0.10
+                            )
+                        )
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(
+                voiceSearch.isRecording
+                    ? "Stop voice search"
+                    : "Start voice search"
+            )
         }
         .padding(.horizontal, 23)
         .frame(height: 70)
@@ -546,6 +590,19 @@ struct SearchView: View {
                             if video.id == results.last?.id {
                                 Task { await loadMoreResults() }
                             }
+                        }
+                        .alert(
+                            "Voice search",
+                            isPresented: $voiceSearch.showErrorAlert
+                        ) {
+                            Button("OK", role: .cancel) {
+                                voiceSearch.showErrorAlert = false
+                            }
+                        } message: {
+                            Text(
+                                voiceSearch.errorMessage
+                                    ?? "Voice search couldn't start."
+                            )
                         }
                     }
 

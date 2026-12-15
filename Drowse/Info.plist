@@ -4,5 +4,11 @@
 <dict>
 	<key>YOUTUBE_API_KEY</key>
 	<string>$(YOUTUBE_API_KEY)</string>
+	<key>MicrophoneUsageDescription</key>
+	<string>&lt;key&gt;NSMicrophoneUsageDescription&lt;/key&gt;
+&lt;string&gt;Drowse uses the microphone to turn your spoken words into search queries.&lt;/string&gt;
+
+&lt;key&gt;NSSpeechRecognitionUsageDescription&lt;/key&gt;
+&lt;string&gt;Drowse uses speech recognition to transcribe your voice searches.&lt;/string&gt;</string>
 </dict>
 </plist>
