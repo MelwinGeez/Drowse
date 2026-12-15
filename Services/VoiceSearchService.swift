@@ -70,24 +70,23 @@ final class VoiceSearchService: ObservableObject {
         }
 
         do {
+            // Remember the audio configuration so it can be restored later.
             let session = AVAudioSession.sharedInstance()
 
-            // Remember the audio configuration so it can be restored later.
             previousCategory = session.category
             previousMode = session.mode
             previousOptions = session.categoryOptions
 
-            // Deactivate asynchronously before changing the category.
-            try session.setActive(false)
+            // Perform audio-session changes away from the main thread.
+            try await deactivateAudioSession()
 
-            try session.setCategory(
-                .playAndRecord,
+            try await configureAudioSession(
+                category: .playAndRecord,
                 mode: .measurement,
                 options: [.defaultToSpeaker, .duckOthers]
             )
 
-            // Activate asynchronously to avoid blocking the main thread.
-            try session.setActive(true)
+            try await activateAudioSession()
 
             transcribedText = ""
 
@@ -163,6 +162,21 @@ final class VoiceSearchService: ObservableObject {
     }
 
     private func restoreAudioSession() async {
+        do {
+            try await deactivateAudioSession()
+
+            try await configureAudioSession(
+                category: category,
+                mode: mode,
+                options: options
+            )
+
+            try await activateAudioSession()
+
+        } catch {
+            print("[Drowse Voice Search] Audio session restoration failed: \(error)")
+        }
+        
         let session = AVAudioSession.sharedInstance()
 
         guard let category = previousCategory,
@@ -192,6 +206,61 @@ final class VoiceSearchService: ObservableObject {
         } catch {
             // Restoration is best-effort; don't interrupt the UI with an alert.
             print("[Drowse Voice Search] Audio session restoration failed: \(error)")
+        }
+    }
+    
+    // MARK: - Background audio-session operations
+
+    private func deactivateAudioSession() async throws {
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Void, Error>) in
+
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try AVAudioSession.sharedInstance().setActive(false)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private func activateAudioSession() async throws {
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Void, Error>) in
+
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try AVAudioSession.sharedInstance().setActive(true)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private func configureAudioSession(
+        category: AVAudioSession.Category,
+        mode: AVAudioSession.Mode,
+        options: AVAudioSession.CategoryOptions
+    ) async throws {
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Void, Error>) in
+
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try AVAudioSession.sharedInstance().setCategory(
+                        category,
+                        mode: mode,
+                        options: options
+                    )
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
         }
     }
 

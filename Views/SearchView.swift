@@ -21,6 +21,7 @@ struct SearchView: View {
     @State private var errorMessage: String?
 
     @State private var searchTask: Task<Void, Never>?
+    @State private var voiceSearchDebounceTask: Task<Void, Never>?
     @State private var suggestionTask: Task<Void, Never>?
     @State private var focusTask: Task<Void, Never>?
     @State private var searchNextPageToken: String? = nil
@@ -187,13 +188,37 @@ struct SearchView: View {
             autocompleteTask?.cancel()
             searchFocused = false
             voiceSearch.stopRecording()
+            voiceSearchDebounceTask?.cancel()
         }
         .onChange(of: searchText) { _, newValue in
             updateAutocomplete(for: newValue)
         }
         .onChange(of: voiceSearch.transcribedText) { _, transcript in
             guard !transcript.isEmpty else { return }
+
             searchText = transcript
+
+            // Every new transcription update restarts the silence timer.
+            voiceSearchDebounceTask?.cancel()
+
+            let capturedTranscript = transcript
+
+            voiceSearchDebounceTask = Task {
+                do {
+                    // Wait until the user has stopped speaking.
+                    try await Task.sleep(for: .milliseconds(1400))
+                } catch {
+                    return
+                }
+
+                guard !Task.isCancelled,
+                      voiceSearch.isRecording,
+                      voiceSearch.transcribedText == capturedTranscript else {
+                    return
+                }
+
+                finishVoiceSearch()
+            }
         }
     }
     
@@ -242,14 +267,14 @@ struct SearchView: View {
     private func updateAutocomplete(for text: String) {
         autocompleteTask?.cancel()
 
-        let query = text.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-
-        guard query.count >= 2 else {
+        guard !voiceSearch.isRecording else {
             liveSuggestions = []
             return
         }
+
+        let query = text.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
 
         autocompleteTask = Task {
             do {
@@ -353,8 +378,11 @@ struct SearchView: View {
             }
             Button {
                 if voiceSearch.isRecording {
-                    voiceSearch.stopRecording()
+                    // Manually tapping the microphone again submits the transcript.
+                    finishVoiceSearch()
                 } else {
+                    voiceSearchDebounceTask?.cancel()
+                    liveSuggestions = []
                     searchFocused = false
 
                     Task {
@@ -681,6 +709,26 @@ struct SearchView: View {
     }
 
     // MARK: - Search action
+    
+    private func finishVoiceSearch() {
+        voiceSearchDebounceTask?.cancel()
+        voiceSearchDebounceTask = nil
+
+        let query = voiceSearch.transcribedText.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        voiceSearch.stopRecording()
+
+        guard !query.isEmpty else { return }
+
+        searchText = query
+        liveSuggestions = []
+        autocompleteTask?.cancel()
+        searchFocused = false
+
+        startSearch()
+    }
 
     private func startSearch() {
         let query = searchText.trimmingCharacters(
