@@ -162,23 +162,7 @@ final class VoiceSearchService: ObservableObject {
     }
 
     private func restoreAudioSession() async {
-        do {
-            try await deactivateAudioSession()
-
-            try await configureAudioSession(
-                category: category,
-                mode: mode,
-                options: options
-            )
-
-            try await activateAudioSession()
-
-        } catch {
-            print("[Drowse Voice Search] Audio session restoration failed: \(error)")
-        }
-        
-        let session = AVAudioSession.sharedInstance()
-
+        // Capture the previous configuration before doing any asynchronous work.
         guard let category = previousCategory,
               let mode = previousMode,
               let options = previousOptions else {
@@ -191,17 +175,16 @@ final class VoiceSearchService: ObservableObject {
         previousOptions = nil
 
         do {
-            // Deactivate before restoring the previous category.
-            try session.setActive(false)
+            // Restore the previous audio configuration off the main thread.
+            try await deactivateAudioSession()
 
-            try session.setCategory(
-                category,
+            try await configureAudioSession(
+                category: category,
                 mode: mode,
                 options: options
             )
 
-            // Reactivate asynchronously after restoring the configuration.
-            try session.setActive(true)
+            try await activateAudioSession()
 
         } catch {
             // Restoration is best-effort; don't interrupt the UI with an alert.
