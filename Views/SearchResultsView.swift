@@ -261,12 +261,14 @@ struct SearchResultsView: View {
                     channelHighlightsSection
                 }
 
-                HStack {
-                    Spacer()
-                    filtersButton
+                if channelHighlights.isEmpty && !isLoadingChannelHighlights {
+                    HStack {
+                        Spacer()
+                        filtersButton
+                    }
+                    .padding(.top, -7)
+                    .padding(.bottom, -7)
                 }
-                .padding(.top, -7)
-                .padding(.bottom, -7)
 
                 ForEach(filteredResults) { video in
                     SearchResultVideoCard(
@@ -359,23 +361,22 @@ struct SearchResultsView: View {
     }
     
     private var channelHighlightsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9) {
+            // Channel heading and filters share one row.
             HStack(spacing: 8) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(CozyTheme.warmAccent)
-
                 Text("RECENT FROM \(channelHighlightName.uppercased())")
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(1.4)
                     .foregroundStyle(CozyTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
 
-                Spacer()
+                Spacer(minLength: 8)
 
-                Text("\(channelHighlights.count)/10")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(CozyTheme.textSecondary)
+                filtersButton
             }
 
+            // Horizontally scrolling channel videos.
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 13) {
                     ForEach(channelHighlights) { video in
@@ -396,6 +397,24 @@ struct SearchResultsView: View {
             }
             .scrollIndicators(.hidden)
             .contentMargins(.horizontal, -18)
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .black, location: 0.07),
+                        .init(color: .black, location: 0.88),
+                        .init(color: .clear, location: 1.0)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            }
+
+            // Subtle separation between channel highlights and normal results.
+            Rectangle()
+                .fill(CozyTheme.border.opacity(0.65))
+                .frame(height: 0.7)
+                .padding(.top, 1)
         }
     }
     
