@@ -218,9 +218,6 @@ final class YouTubeService {
         )
     }
 
-        return nil
-    }
-
     func fetchChannelUploads(
         playlistID: String,
         pageToken: String? = nil,
