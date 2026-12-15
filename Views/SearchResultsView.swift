@@ -56,6 +56,14 @@ struct SearchResultsView: View {
                     selectedDuration = duration
                     selectedUploadDate = uploadDate
                     selectedSort = sort
+
+                    Task {
+                        await refreshSearchResults(
+                            duration: duration,
+                            uploadDate: uploadDate,
+                            sort: sort
+                        )
+                    }
                 }
             )
             .presentationDetents([.large])
@@ -73,7 +81,7 @@ struct SearchResultsView: View {
             loadedResults = results
 
             Task {
-                await loadChannelHighlights(from: results)
+                await loadChannelHighlights()
                 await loadUntilEnoughResults()
             }
         }
@@ -113,7 +121,7 @@ struct SearchResultsView: View {
     private var hasActiveFilters: Bool {
         selectedDuration != .any
         || selectedUploadDate != .any
-        || selectedSort != .relevance
+        || selectedSort != .newest
     }
     
     private var filteredResults: [SleepVideo] {
@@ -313,12 +321,11 @@ struct SearchResultsView: View {
     }
 
     @MainActor
-    private func loadChannelHighlights(
-        from searchResults: [SleepVideo]
-    ) async {
+    private func loadChannelHighlights() async {
         let normalizedQuery = normalizedChannelName(query)
 
-        // Start by clearing any previous channel match.
+        guard !normalizedQuery.isEmpty else { return }
+
         channelHighlights = []
         channelHighlightName = ""
         isLoadingChannelHighlights = true
@@ -328,27 +335,29 @@ struct SearchResultsView: View {
         }
 
         do {
-            // Search for channels directly instead of guessing the channel
-            // from the first page of video search results.
+            // Search for channels directly, independently of video results.
             let channelResponse = try await youtubeService.searchChannels(
                 query: query,
                 maxResults: 10
             )
 
-            // Require an exact normalized channel-name match.
+            // Only activate channel mode when the channel name matches
+            // the search query exactly (ignoring case and punctuation).
             guard let matchingChannel = channelResponse.items.first(where: {
                 normalizedChannelName($0.snippet.channelTitle)
                     == normalizedQuery
             }),
             let channelID = matchingChannel.id.channelId else {
+                searchChannelID = nil
+                channelHighlights = []
+                channelHighlightName = ""
                 return
             }
 
+            searchChannelID = channelID
             channelHighlightName = matchingChannel.snippet.channelTitle
 
-            // Fetch videos belonging exclusively to this channel.
-            // An empty query plus channelID avoids matching videos that
-            // merely mention the creator in their title or description.
+            // Fetch the channel's newest uploads, without a one-year limit.
             let response = try await youtubeService.searchVideos(
                 query: "",
                 maxResults: 50,
@@ -360,26 +369,26 @@ struct SearchResultsView: View {
                 channelID: channelID
             )
 
-            let videos = await makeSearchVideos(
-                from: response.items
-            )
+            let videos = await makeSearchVideos(from: response.items)
 
-            // Exclude videos of three minutes or less.
-            // Keep the ten most recent remaining videos.
-            channelHighlights = Array(
-                videos
-                    .filter {
-                        guard let duration = $0.durationSeconds else {
-                            return false
-                        }
+            // Keep videos longer than three minutes.
+            let eligibleVideos = videos.filter {
+                ($0.durationSeconds ?? 0) > 180
+            }
 
-                        return duration > 180
-                    }
-                    .prefix(10)
-            )
+            // The slider shows the ten newest eligible uploads.
+            channelHighlights = Array(eligibleVideos.prefix(10))
+
+            // Important: the main feed now also contains this channel's
+            // uploads, rather than the original global search results.
+            loadedResults = eligibleVideos
+            currentPageToken = response.nextPageToken
 
         } catch {
+            // If channel lookup fails, preserve the original search results.
+            searchChannelID = nil
             channelHighlights = []
+            channelHighlightName = ""
 
             print(
                 "[Drowse Search] Channel highlights failed: \(error)"
@@ -445,6 +454,58 @@ struct SearchResultsView: View {
         }
     }
     
+    private func makeAPIFilters(
+        duration: ResultDurationFilter,
+        uploadDate: ResultDateFilter,
+        sort: ResultSortFilter
+    ) -> SearchFilters {
+
+        let apiDuration: SearchFilters.Duration
+
+        switch duration {
+        case .any:
+            apiDuration = .any
+        case .short:
+            apiDuration = .short
+        case .medium:
+            apiDuration = .medium
+        case .long:
+            apiDuration = .long
+        }
+
+        let apiUploadDate: SearchFilters.UploadDate
+
+        switch uploadDate {
+        case .any:
+            apiUploadDate = .any
+        case .today:
+            apiUploadDate = .today
+        case .week:
+            apiUploadDate = .week
+        case .month:
+            apiUploadDate = .month
+        case .year:
+            apiUploadDate = .year
+        }
+
+        let apiSort: SearchFilters.Sort
+
+        switch sort {
+        case .newest:
+            apiSort = .newest
+
+        case .relevance, .longest, .shortest:
+            // Longest and shortest are sorted locally after fetching.
+            apiSort = .relevance
+        }
+
+        return SearchFilters(
+            duration: apiDuration,
+            uploadDate: apiUploadDate,
+            sort: apiSort
+        )
+    }
+    
     // MARK: - Search pagination
 
     @MainActor
@@ -463,10 +524,15 @@ struct SearchResultsView: View {
 
         do {
             let response = try await youtubeService.searchVideos(
-                query: query,
+                query: searchChannelID == nil ? query : "",
                 pageToken: pageToken,
                 maxResults: 50,
-                filters: SearchFilters()
+                filters: makeAPIFilters(
+                    duration: selectedDuration,
+                    uploadDate: selectedUploadDate,
+                    sort: selectedSort
+                ),
+                channelID: searchChannelID
             )
 
             let newVideos = await makeSearchVideos(
@@ -509,7 +575,11 @@ struct SearchResultsView: View {
     }
 
     @MainActor
-    private func refreshSearchResults() async {
+    private func refreshSearchResults(
+        duration: ResultDurationFilter,
+        uploadDate: ResultDateFilter,
+        sort: ResultSortFilter
+    ) async {
         let previousResults = loadedResults
 
         loadedResults = []
@@ -517,28 +587,35 @@ struct SearchResultsView: View {
 
         do {
             let response = try await youtubeService.searchVideos(
-                query: query,
+                query: searchChannelID == nil ? query : "",
                 maxResults: 50,
-                filters: SearchFilters()
+                filters: makeAPIFilters(
+                    duration: duration,
+                    uploadDate: uploadDate,
+                    sort: sort
+                ),
+                channelID: searchChannelID
             )
 
             let refreshedVideos = await makeSearchVideos(
                 from: response.items
             )
 
-            loadedResults = refreshedVideos
+            loadedResults = refreshedVideos.filter {
+                ($0.durationSeconds ?? 0) > 180
+            }
+
             currentPageToken = response.nextPageToken
 
             await loadUntilEnoughResults()
 
-            // Keep the old feed if the refresh couldn't produce any usable videos.
-            if filteredResults.isEmpty {
-                loadedResults = previousResults
-            }
-
         } catch {
+            // Preserve the previous results only if the request itself fails.
             loadedResults = previousResults
-            print("[Drowse Search Results] Refresh failed: \(error)")
+
+            print(
+                "[Drowse Search Results] Refresh failed: \(error)"
+            )
         }
     }
 
@@ -1086,7 +1163,7 @@ struct SearchResultsView: View {
                                 withTransaction(transaction) {
                                     duration = .any
                                     uploadDate = .any
-                                    sort = .relevance
+                                    sort = .newest
                                     expandedFilter = nil
                                 }
                             } label: {
@@ -1097,7 +1174,7 @@ struct SearchResultsView: View {
                             .buttonStyle(.plain)
                             .padding(.top, 24)
 
-                            Text("Filters apply to the results currently loaded.")
+                            Text("Apply refreshes the search using your selected filters.")
                                 .font(.system(size: 11))
                                 .foregroundStyle(
                                     CozyTheme.textSecondary.opacity(0.75)

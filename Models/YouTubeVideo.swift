@@ -49,10 +49,12 @@ struct YouTubeSnippet: Decodable {
             forKey: .description
         )?.decodingHTMLEntities
 
-        channelTitle = try container.decode(
+        // Video results use channelTitle.
+        // Channel-search results use title for the channel name.
+        channelTitle = try container.decodeIfPresent(
             String.self,
             forKey: .channelTitle
-        ).decodingHTMLEntities
+        )?.decodingHTMLEntities ?? title
 
         channelId = try container.decodeIfPresent(
             String.self,
