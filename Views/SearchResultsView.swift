@@ -748,7 +748,6 @@ struct SearchResultsView: View {
             )
         }
     }
-    }
 
     @MainActor
     private func makeSearchVideos(

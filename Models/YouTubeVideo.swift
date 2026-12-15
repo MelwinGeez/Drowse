@@ -197,6 +197,7 @@ struct YouTubeContentDetails: Decodable {
 struct YouTubeVideoDetailSnippet: Decodable {
     let description: String?
     let channelId: String?
+    let channelTitle: String?
     let publishedAt: String?
 }
 
@@ -222,6 +223,7 @@ struct YouTubeVideoMetadata {
     let durationSeconds: Int?
     let publishedAt: Date?
     let channelID: String?
+    let channelTitle: String?
     let channelThumbnailURL: URL?
 }
 
@@ -268,6 +270,7 @@ struct YouTubeChannelDetails: Decodable {
     let id: String
     let snippet: YouTubeChannelDetailsSnippet
     let contentDetails: YouTubeChannelContentDetails
+    let statistics: YouTubeChannelStatistics?
 }
 
 struct YouTubeChannelDetailsSnippet: Decodable {
@@ -280,6 +283,10 @@ struct YouTubeChannelContentDetails: Decodable {
 
 struct YouTubeRelatedPlaylists: Decodable {
     let uploads: String
+}
+
+struct YouTubeChannelStatistics: Decodable {
+    let subscriberCount: String?
 }
 
 // MARK: - Channel uploads playlist

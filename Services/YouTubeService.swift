@@ -155,45 +155,68 @@ final class YouTubeService {
             maxResults: 25
         )
 
-        // Only investigate channels whose displayed name exactly matches
-        // the user's query, ignoring case, spaces and punctuation.
         let candidates = searchResponse.items.filter {
             normalized($0.snippet.channelTitle) == normalizedQuery
         }
 
-        for candidate in candidates {
-            guard let channelID = candidate.id.channelId else {
-                continue
-            }
-
-            let details: YouTubeChannelDetailsResponse =
-                try await performRequest(
-                    endpoint: "channels",
-                    parameters: [
-                        URLQueryItem(
-                            name: "part",
-                            value: "snippet,contentDetails"
-                        ),
-                        URLQueryItem(
-                            name: "id",
-                            value: channelID
-                        )
-                    ],
-                    responseType: YouTubeChannelDetailsResponse.self
-                )
-
-            guard let channel = details.items.first,
-                  normalized(channel.snippet.title) == normalizedQuery else {
-                continue
-            }
-
-            return YouTubeResolvedChannel(
-                id: channel.id,
-                title: channel.snippet.title,
-                uploadsPlaylistID:
-                    channel.contentDetails.relatedPlaylists.uploads
-            )
+        let candidateIDs = candidates.compactMap {
+            $0.id.channelId
         }
+
+        guard !candidateIDs.isEmpty else {
+            return nil
+        }
+
+        // Retrieve authoritative details for all exact-name matches.
+        let details: YouTubeChannelDetailsResponse =
+            try await performRequest(
+                endpoint: "channels",
+                parameters: [
+                    URLQueryItem(
+                        name: "part",
+                        value: "snippet,contentDetails,statistics"
+                    ),
+                    URLQueryItem(
+                        name: "id",
+                        value: candidateIDs.joined(separator: ",")
+                    )
+                ],
+                responseType: YouTubeChannelDetailsResponse.self
+            )
+
+        let exactMatches = details.items.filter {
+            normalized($0.snippet.title) == normalizedQuery
+        }
+
+        guard !exactMatches.isEmpty else {
+            return nil
+        }
+
+        // If multiple channels have the same displayed name,
+        // prefer the one with the largest public subscriber count.
+        let selectedChannel = exactMatches.max {
+            let firstCount = UInt64(
+                $0.statistics?.subscriberCount ?? ""
+            ) ?? 0
+
+            let secondCount = UInt64(
+                $1.statistics?.subscriberCount ?? ""
+            ) ?? 0
+
+            return firstCount < secondCount
+        }
+
+        guard let channel = selectedChannel else {
+            return nil
+        }
+
+        return YouTubeResolvedChannel(
+            id: channel.id,
+            title: channel.snippet.title,
+            uploadsPlaylistID:
+                channel.contentDetails.relatedPlaylists.uploads
+        )
+    }
 
         return nil
     }
@@ -295,6 +318,7 @@ final class YouTubeService {
                     item.snippet.publishedAt
                 ),
                 channelID: channelID,
+                channelTitle: item.snippet.channelTitle,
                 channelThumbnailURL: channelID.flatMap {
                     channelThumbnails[$0]
                 }

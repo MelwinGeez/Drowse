@@ -807,32 +807,149 @@ struct SearchView: View {
     private func makeSearchVideos(
         from items: [YouTubeSearchItem]
     ) async -> [SleepVideo] {
-        let videoIDs = items.compactMap { $0.id.videoId }
-        let metadata = (try? await youtubeService.fetchMetadata(videoIDs: videoIDs)) ?? [:]
+
+        let videoIDs = items.compactMap {
+            $0.id.videoId
+        }
+
+        let metadata = (
+            try? await youtubeService.fetchMetadata(
+                videoIDs: videoIDs
+            )
+        ) ?? [:]
 
         return items.compactMap { item -> SleepVideo? in
-            guard let videoID = item.id.videoId, !videoID.isEmpty else { return nil }
-            let thumbnail = item.snippet.thumbnails.high
+
+            guard
+                let videoID = item.id.videoId,
+                !videoID.isEmpty
+            else {
+                return nil
+            }
+
+            let videoMetadata = metadata[videoID]
+
+            // If both responses provide channel IDs, they must agree.
+            // Otherwise discard the inconsistent result.
+            if let searchChannelID = item.snippet.channelId,
+               let metadataChannelID = videoMetadata?.channelID,
+               searchChannelID != metadataChannelID {
+                print(
+                    "[Drowse Search] Rejected inconsistent channel metadata for \(videoID)"
+                )
+                return nil
+            }
+
+            let thumbnail =
+                item.snippet.thumbnails.high
                 ?? item.snippet.thumbnails.medium
                 ?? item.snippet.thumbnails.defaultThumbnail
+
+            let verifiedChannelName =
+                videoMetadata?.channelTitle?
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+
+            let channelName: String
+
+            if let verifiedChannelName,
+               !verifiedChannelName.isEmpty {
+                channelName = verifiedChannelName
+            } else {
+                channelName = item.snippet.channelTitle
+            }
 
             return SleepVideo(
                 id: videoID,
                 youtubeID: videoID,
-                channel: item.snippet.channelTitle,
+                channel: channelName,
                 category: .forYou,
                 subtitleText: item.snippet.description ?? "",
                 accentSymbol: "magnifyingglass",
-                customThumbnailURL: thumbnail.flatMap { URL(string: $0.url) },
+                customThumbnailURL: thumbnail.flatMap {
+                    URL(string: $0.url)
+                },
                 title: item.snippet.title,
-                description: metadata[videoID]?.description
+                description: videoMetadata?.description
                     ?? item.snippet.description
                     ?? "",
                 badgeText: "Search",
-                durationSeconds: metadata[videoID]?.durationSeconds,
-                publishedAt: metadata[videoID]?.publishedAt,
-                channelID: metadata[videoID]?.channelID,
-                channelThumbnailURL: metadata[videoID]?.channelThumbnailURL
+                durationSeconds: videoMetadata?.durationSeconds,
+                publishedAt: videoMetadata?.publishedAt,
+                channelID: videoMetadata?.channelID
+                    ?? item.snippet.channelId,
+                channelThumbnailURL:
+                    videoMetadata?.channelThumbnailURL
+            )
+        }
+    }
+    
+    @MainActor
+    private func makeChannelVideos(
+        from items: [YouTubePlaylistItem],
+        channelID: String
+    ) async -> [SleepVideo] {
+
+        let videoIDs = items.compactMap {
+            $0.contentDetails?.videoId
+                ?? $0.snippet.resourceId?.videoId
+        }
+
+        guard !videoIDs.isEmpty else {
+            return []
+        }
+
+        let metadata = (
+            try? await youtubeService.fetchMetadata(
+                videoIDs: videoIDs
+            )
+        ) ?? [:]
+
+        return items.compactMap { item -> SleepVideo? in
+
+            guard
+                let videoID =
+                    item.contentDetails?.videoId
+                    ?? item.snippet.resourceId?.videoId,
+
+                let videoMetadata = metadata[videoID],
+
+                // The video's own metadata must confirm the channel.
+                videoMetadata.channelID == channelID,
+
+                let actualChannelName = videoMetadata.channelTitle?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                !actualChannelName.isEmpty,
+
+                let duration = videoMetadata.durationSeconds,
+                duration > 180
+            else {
+                return nil
+            }
+
+            let thumbnail =
+                item.snippet.thumbnails?.high
+                ?? item.snippet.thumbnails?.medium
+                ?? item.snippet.thumbnails?.defaultThumbnail
+
+            return SleepVideo(
+                id: videoID,
+                youtubeID: videoID,
+                channel: actualChannelName,
+                category: .forYou,
+                subtitleText: item.snippet.description ?? "",
+                accentSymbol: "magnifyingglass",
+                customThumbnailURL: thumbnail.flatMap {
+                    URL(string: $0.url)
+                },
+                title: item.snippet.title,
+                description: videoMetadata.description
+                    ?? item.snippet.description
+                    ?? "",
+                badgeText: "Search",
+                durationSeconds: duration,
+                publishedAt: videoMetadata.publishedAt,
+                channelID: videoMetadata.channelID,
+                channelThumbnailURL: videoMetadata.channelThumbnailURL
             )
         }
     }
