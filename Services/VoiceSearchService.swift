@@ -23,8 +23,17 @@ final class VoiceSearchService: ObservableObject {
     private var previousMode: AVAudioSession.Mode?
     private var previousOptions: AVAudioSession.CategoryOptions?
 
+    // Keeps audio-session restoration from racing with a new recording.
+    private var audioSessionRestoreTask: Task<Void, Never>?
+
     func startRecording() async {
         guard !isRecording else { return }
+
+        // Wait for any previous recording's audio session restoration.
+        if let restoreTask = audioSessionRestoreTask {
+            await restoreTask.value
+            audioSessionRestoreTask = nil
+        }
 
         // Request speech-recognition permission.
         let speechStatus = await withCheckedContinuation {
@@ -63,9 +72,13 @@ final class VoiceSearchService: ObservableObject {
         do {
             let session = AVAudioSession.sharedInstance()
 
+            // Remember the audio configuration so it can be restored later.
             previousCategory = session.category
             previousMode = session.mode
             previousOptions = session.categoryOptions
+
+            // Deactivate asynchronously before changing the category.
+            try session.setActive(false)
 
             try session.setCategory(
                 .playAndRecord,
@@ -73,6 +86,7 @@ final class VoiceSearchService: ObservableObject {
                 options: [.defaultToSpeaker, .duckOthers]
             )
 
+            // Activate asynchronously to avoid blocking the main thread.
             try session.setActive(true)
 
             transcribedText = ""
@@ -142,28 +156,43 @@ final class VoiceSearchService: ObservableObject {
 
         isRecording = false
 
-        restoreAudioSession()
+        // Restore the previous audio configuration asynchronously.
+        audioSessionRestoreTask = Task { [weak self] in
+            await self?.restoreAudioSession()
+        }
     }
 
-    private func restoreAudioSession() {
+    private func restoreAudioSession() async {
         let session = AVAudioSession.sharedInstance()
 
-        if let category = previousCategory,
-           let mode = previousMode,
-           let options = previousOptions {
+        guard let category = previousCategory,
+              let mode = previousMode,
+              let options = previousOptions else {
+            return
+        }
 
-            try? session.setCategory(
+        // Clear the saved configuration before awaiting.
+        previousCategory = nil
+        previousMode = nil
+        previousOptions = nil
+
+        do {
+            // Deactivate before restoring the previous category.
+            try session.setActive(false)
+
+            try session.setCategory(
                 category,
                 mode: mode,
                 options: options
             )
 
-            try? session.setActive(true)
-        }
+            // Reactivate asynchronously after restoring the configuration.
+            try session.setActive(true)
 
-        previousCategory = nil
-        previousMode = nil
-        previousOptions = nil
+        } catch {
+            // Restoration is best-effort; don't interrupt the UI with an alert.
+            print("[Drowse Voice Search] Audio session restoration failed: \(error)")
+        }
     }
 
     private func showError(_ message: String) {
